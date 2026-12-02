@@ -16,11 +16,13 @@
 #define KBM_PAD_NONE 0
 #define KBM_PAD_GIP  1     /* Xbox One / Series */
 #define KBM_PAD_X360 2     /* Xbox 360 */
+#define KBM_PAD_WHEEL 3    /* Logitech G29 / G923 (kbm_wheel.c) */
 
 typedef struct {
     int type;              /* KBM_PAD_* */
     int iface;
     int ep_in, ep_out;     /* -1 if absent */
+    int wheel, g923;       /* type == KBM_PAD_WHEEL: KBM_WHEEL_* mode, 1 = G923 */
 } KbmPadLayout;
 
 typedef struct {

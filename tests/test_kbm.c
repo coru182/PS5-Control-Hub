@@ -10,6 +10,7 @@
 #include "../src/hid_boot.h"
 #include "../src/kbm_pad.h"
 #include "../src/kbm_gta6.h"
+#include "../src/kbm_wheel.h"
 int gta6_test_learned(uint32_t vt);
 
 #define MS(x) ((uint64_t)(x) * 1000000ull)
@@ -733,6 +734,81 @@ static void test_xbox_pad(void) {
     assert(!(f.buttons & KBM_BTN_PS));
 }
 
+static void test_logitech_wheel(void) {
+    KbmWheelId id;
+    assert(kbm_wheel_identify(0x046d, 0xc260, 0, &id) && id.mode == KBM_WHEEL_PS && !id.g923);
+    assert(kbm_wheel_identify(0x046d, 0xc24f, 0, &id) && id.mode == KBM_WHEEL_NATIVE && !strcmp(kbm_wheel_name(&id), "Logitech G29"));
+    assert(kbm_wheel_identify(0x046d, 0xc267, 0, &id) && id.mode == KBM_WHEEL_G923_PS && id.g923);
+    assert(kbm_wheel_identify(0x046d, 0xc294, 0x1352, &id) && id.mode == KBM_WHEEL_COMPAT && !id.g923);   /* G29 */
+    assert(kbm_wheel_identify(0x046d, 0xc294, 0x3801, &id) && id.mode == KBM_WHEEL_COMPAT && id.g923);    /* G923 */
+    assert(!kbm_wheel_identify(0x046d, 0xc294, 0x0100, &id));         /* a real old Driving Force */
+    assert(!kbm_wheel_identify(0x046d, 0xc52b, 0, &id));              /* Logitech receiver */
+    assert(!kbm_wheel_identify(0x054c, 0xc260, 0, &id));
+    /* configuration: one HID interface, IN 0x81 + OUT 0x01 */
+    const uint8_t cfg[] = {9,2,41,0,1,1,0,0x80,0x32, 9,4,0,0,2,3,0,0,0, 9,0x21,0x11,0x01,0,1,0x22,0xa0,0,
+                           7,5,0x81,3,64,0,1, 7,5,0x01,3,64,0,1};
+    KbmPadLayout L;
+    assert(kbm_wheel_find_iface(cfg, sizeof(cfg), &L) && L.type == KBM_PAD_WHEEL && L.iface == 0 && L.ep_in == 0x81 && L.ep_out == 0x01);
+    const uint8_t vendor[] = {9,2,25,0,1,1,0,0x80,0x32, 9,4,0,0,1,0xff,0,0,0, 7,5,0x81,3,64,0,1};
+    assert(!kbm_wheel_find_iface(vendor, sizeof(vendor), &L));
+
+    /* native 12-byte: cross + right paddle + options, hat right, wheel 1/4 right, gas floored, 3rd gear */
+    uint8_t nr[12] = {0x10 | 2, 0x01 | 0x20, 4, 0x10, 0x00, 0xa0, 0, 255, 255, 0, 0, 0};
+    uint8_t rest[12] = {8, 0, 0, 0, 0x00, 0x80, 255, 255, 255, 0, 0, 0};
+    assert(kbm_wheel_guess_inverted(KBM_WHEEL_NATIVE, rest, 12) == 1);
+    KbmWheelRaw w;
+    assert(kbm_wheel_parse(KBM_WHEEL_NATIVE, nr, 12, 1, &w));
+    assert(w.buttons == (KBM_BTN_CROSS | KBM_BTN_RIGHT | KBM_BTN_R1 | KBM_BTN_OPTIONS | KBM_BTN_PS));
+    assert(w.steer == 0xa000 && w.gas == 65535 && w.brake == 0 && w.gear == 3);
+    assert(!kbm_wheel_parse(KBM_WHEEL_NATIVE, nr, 8, 1, &w));
+    /* PS mode 64-byte (GIMX layout): square + L1 paddle + PS, wheel full left, brake half, reverse gear */
+    uint8_t pr[64]; memset(pr, 0, sizeof(pr));
+    pr[0] = 0x01; pr[5] = 0x08 | 0x10; pr[6] = 0x01; pr[7] = 0x01;
+    pr[43] = 0; pr[44] = 0; pr[45] = 0xff; pr[46] = 0xff; pr[47] = 0xff; pr[48] = 0x7f; pr[49] = 0xff; pr[50] = 0xff; pr[51] = 0x80;
+    assert(kbm_wheel_guess_inverted(KBM_WHEEL_PS, pr, 64) == 1);
+    assert(kbm_wheel_parse(KBM_WHEEL_PS, pr, 64, 1, &w));
+    assert(w.buttons == (KBM_BTN_SQUARE | KBM_BTN_L1 | KBM_BTN_PS) && w.steer == 0 && w.gas == 0 && w.brake > 32000 && w.brake < 33000 && w.gear == 7);
+    pr[0] = 0x02; assert(!kbm_wheel_parse(KBM_WHEEL_PS, pr, 64, 1, &w));
+
+    /* shaping: car 720 on a 720 hardware range, 25% anti-deadzone */
+    KbmWheelCfg c = { 720, 180, 360, 25, 10, 1 };
+    KbmWheelRaw r; memset(&r, 0, sizeof(r)); r.steer = 32768;
+    KbmPadState s;
+    kbm_wheel_shape(&r, &c, KBM_LAYER_VEHICLE, 720, 1, &s);
+    assert(s.connected && s.lx == 128 && s.ly == 128 && s.l2 == 0 && s.r2 == 0);
+    r.steer = 65535;                         /* full lock right */
+    kbm_wheel_shape(&r, &c, KBM_LAYER_VEHICLE, 720, 1, &s); assert(s.lx == 255);
+    r.steer = 32768 + 600;                   /* ~6.6 degrees: just past centre, jumps to the anti-deadzone */
+    kbm_wheel_shape(&r, &c, KBM_LAYER_VEHICLE, 720, 1, &s); assert(s.lx >= 128 + 32 && s.lx <= 128 + 36);
+    r.steer = 32768 - 16384;                 /* 180 degrees left of 720: half way */
+    kbm_wheel_shape(&r, &c, KBM_LAYER_VEHICLE, 720, 1, &s); assert(s.lx < 128 - 70 && s.lx > 128 - 85);
+    kbm_wheel_shape(&r, &c, KBM_LAYER_BIKE, 720, 1, &s);   assert(s.lx == 1);           /* bike lock 180: full */
+    kbm_wheel_shape(&r, &c, KBM_LAYER_BIKE, 180, 1, &s);   assert(s.lx < 128 - 70);     /* wheel set to 180 */
+    r.steer = 32768; r.gas = 65535; r.brake = 32768;
+    kbm_wheel_shape(&r, &c, KBM_LAYER_VEHICLE, 720, 1, &s); assert(s.r2 == 255 && s.l2 >= 135 && s.l2 <= 142);
+    r.gear = 7;                              /* shifter in R: gas pedal reverses (L2) */
+    kbm_wheel_shape(&r, &c, KBM_LAYER_VEHICLE, 720, 1, &s); assert(s.l2 == 255 && s.r2 >= 135 && s.r2 <= 142);
+    r.buttons = KBM_BTN_CROSS; r.steer = 0;
+    kbm_wheel_shape(&r, &c, KBM_LAYER_FOOT, 720, 0, &s);   /* GTA on foot: buttons only */
+    assert(s.buttons == KBM_BTN_CROSS && s.lx == 128 && s.l2 == 0 && s.r2 == 0);
+    assert(kbm_wheel_degrees(&c, KBM_LAYER_AIR) == 360 && kbm_wheel_degrees(&c, KBM_LAYER_FOOT) == 720);
+
+    /* commands (lg4ff) */
+    uint8_t cmd[7], two[2][7]; int rid;
+    kbm_wheel_cmd_range(cmd, 900); assert(cmd[0] == 0xf8 && cmd[1] == 0x81 && cmd[2] == 0x84 && cmd[3] == 0x03);
+    kbm_wheel_cmd_range(cmd, 10);  assert(cmd[2] == 40 && cmd[3] == 0);
+    assert(kbm_wheel_cmd_spring(two, 0) == 1 && two[0][0] == 0xf5);
+    assert(kbm_wheel_cmd_spring(two, 100) == 2 && two[0][0] == 0xfe && two[0][1] == 0x0d && two[1][0] == 0x14);
+    assert(two[0][2] == two[0][3] && two[0][2] == 0x07 && two[0][4] == 0xff);    /* lg4ff at 0xffff: a = (0xc*0xaaaa+6*0x5555)>>1 */
+    kbm_wheel_cmd_spring(two, 40); assert(two[0][2] == 0x03 && two[0][4] == 0x4c);
+    kbm_wheel_identify(0x046d, 0xc294, 0x1352, &id);
+    assert(kbm_wheel_cmd_native_switch(&id, two, &rid) == 2 && rid == 0 && two[0][1] == 0x0a && two[1][1] == 0x09 && two[1][2] == 0x05);
+    kbm_wheel_identify(0x046d, 0xc267, 0, &id);
+    assert(kbm_wheel_cmd_native_switch(&id, two, &rid) == 1 && rid == 0x30 && two[0][2] == 0x07);
+    kbm_wheel_identify(0x046d, 0xc260, 0, &id);
+    assert(kbm_wheel_cmd_native_switch(&id, two, &rid) == 0);
+}
+
 int main(void) {
     test_keys();
     test_re2r_defaults();
@@ -749,6 +825,7 @@ int main(void) {
     test_custom_profiles();
     test_xbox_pad();
     test_two_devices();
-    puts("PASS: keys, RE2R/Requiem defaults, combos, wheel, rate-independent mouse, capture, config INI/JSON, title DB + auto profile, vehicle layers, PS5 menu profile, stick shaping + dead-zone finder, HID parser, custom profiles import/export, Xbox pads, two keyboard/mouse devices");
+    test_logitech_wheel();
+    puts("PASS: keys, RE2R/Requiem defaults, combos, wheel, rate-independent mouse, capture, config INI/JSON, title DB + auto profile, vehicle layers, PS5 menu profile, stick shaping + dead-zone finder, HID parser, custom profiles import/export, Xbox pads, two keyboard/mouse devices, Logitech wheel");
     return 0;
 }

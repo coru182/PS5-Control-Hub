@@ -145,7 +145,7 @@ const PORT = 18111, OUT = process.argv[2] || '.';
     // ---- GTA VI: raw aim status, vehicle, F7 button, key reference, game hooks setting ----
     {
       const P6 = PORT + 1;
-      const s6 = spawn(path.join(__dirname, 'host_server'), [String(P6), '-', 'PPSA38500'], { env: { ...process.env, KBM_FAKE_GTA6: '1' } });
+      const s6 = spawn(path.join(__dirname, 'host_server'), [String(P6), '-', 'PPSA38500'], { env: { ...process.env, KBM_FAKE_GTA6: '1', KBM_FAKE_WHEEL: '1' } });
       await new Promise(r => s6.stdout.once('data', r));
       try {
         const page = await browser.newPage({ viewport: {width: 390, height: 844} });
@@ -158,6 +158,15 @@ const PORT = 18111, OUT = process.argv[2] || '.';
         const ref = await page.$eval('#refGrid', e => e.textContent);
         if (!ref.includes('R2W') || !ref.includes('L3+R3V')) throw new Error('key reference (car layer) ' + ref);
         if (!(await page.isChecked('#hooks'))) throw new Error('hooks checkbox');
+        // steering wheel: live values + settings
+        if (!(await page.isVisible('#wheelSec'))) throw new Error('wheel section hidden');
+        const wl = await page.$eval('#wheelLive', e => e.textContent);
+        if (!wl.includes('Logitech G29 (PS mode)') || !wl.includes('90° / 360°') || !wl.includes('50%')) throw new Error('wheel live ' + wl);
+        if ((await page.$eval('#wcar_o', e => e.textContent)) !== '720°') throw new Error('wheel car slider');
+        await page.$eval('#wbike', e => { e.value = 270; e.dispatchEvent(new Event('change')); });
+        await page.waitForTimeout(500);
+        const rw = await (await browserReq.get(`http://127.0.0.1:${P6}/api/state`)).json();
+        if (rw.config.wheel_bike !== 270) throw new Error('wheel bike via slider ' + rw.config.wheel_bike);
         await page.click('#stickBtn'); await page.waitForTimeout(600);
         const r6 = await (await browserReq.get(`http://127.0.0.1:${P6}/api/state`)).json();
         if (r6.runtime.stick_mode !== 1) throw new Error('stick mode via button');

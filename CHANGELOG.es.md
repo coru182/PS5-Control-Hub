@@ -2,6 +2,16 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.17: volante Logitech G29 / G923
+
+- **Logitech G29 y G923 (versiones PlayStation) por USB** manejan el mismo DualSense virtual, así funcionan en juegos sin soporte de volante, como GTA VI: dirección = stick izquierdo, acelerador = R2, freno = L2, y los botones del volante son los botones del DualSense que tienen impresos (levas = R1/L1). Enchufalo y apretá un botón.
+- **Giro por vehículo (soft lock):** el bridge ajusta el giro del propio volante para cada vehículo, así el volante frena físicamente al final: 720° en autos, 180° en motos y bicis, 360° en aeronaves (los valores por defecto de GTAVManualTransmission). En GTA VI sigue a la detección automática de vehículos; los otros juegos usan el giro de autos. A pie en GTA la dirección y los pedales quedan en reposo, así el acelerador no dispara un arma.
+- **Resorte de centrado** (el del propio volante, 40% por defecto) y **anti zona muerta** para la dirección (25%) y los pedales (10%): el stick salta justo después de la zona muerta del juego apenas girás, sin punto muerto en el centro.
+- **Palanca H (Driving Force Shifter):** con la palanca en R, el acelerador va marcha atrás (L2). Las otras marchas no cambian nada: la caja de GTA es automática.
+- Sección nueva **Volante** en la página de ajustes (aparece solo con un volante conectado): ángulo, pedales y marcha en vivo, y todos los ajustes de arriba.
+- **Selector del G29:** funcionan las dos posiciones. En **PS4** (la normal en una PS5) el bridge lee sus reportes PlayStation y manda los comandos de giro/resorte como lo hace la consola (reporte 0x30); esta es la parte menos segura. En **PS3** pasa el volante a su modo nativo (documentado en el driver de Linux), se reconecta una vez, y después todo es el protocolo conocido. El G923 PS se pasa a modo nativo igual.
+- **Todavía no probado en consola.** Los formatos de reporte y comandos vienen del driver de Linux (hid-lg4ff, new-lg4ff), GIMX y lib-g29, y están cubiertos por pruebas en PC. El log guarda los primeros 6 reportes en hex para verificar el formato en un volante real.
+
 ## v0.16: puntería 1:1 con el mouse en GTA VI y controles de vehículo automáticos
 
 Traído de [ps5-gta6-rawaim](https://github.com/soldsawn/ps5-gta6-rawaim) de soldsawn (un fork GPL de este bridge), con controles de seguridad extra. Solo para **GTA VI `PPSA38500` v01.002.001**; con otra versión no cambia nada.

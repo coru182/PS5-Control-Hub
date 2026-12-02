@@ -2,6 +2,16 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## v0.17: Logitech G29 / G923 steering wheel
+
+- **Logitech G29 and G923 (PlayStation versions) over USB** drive the same virtual DualSense, so they work in games without wheel support, like GTA VI: steering = left stick, gas = R2, brake = L2, and the wheel's buttons are the DualSense buttons printed on them (paddles = R1/L1). Plug it in and press a button.
+- **Rotation per vehicle (soft lock):** the bridge sets the wheel's own rotation for each vehicle, so the wheel stops physically at the end: 720° in cars, 180° on motorbikes and bicycles, 360° in aircraft (GTAVManualTransmission's defaults). In GTA VI this follows the automatic vehicle detection; other games use the car rotation. On foot in GTA the steering and pedals rest, so the gas pedal can't fire a gun.
+- **Centering spring** (the wheel's own, 40% by default) and **anti-deadzone** for steering (25%) and pedals (10%): the stick jumps just past the game's dead zone as soon as you turn, so there's no dead spot around the centre.
+- **H-shifter (Driving Force Shifter):** with the shifter in R, the gas pedal reverses (L2). Other gears change nothing: GTA's gearbox is automatic.
+- New **Steering wheel** section on the settings page (shows only while a wheel is connected): live angle, pedals and gear, and every setting above.
+- **G29 switch:** both positions work. In **PS4** (the usual one on a PS5) the bridge reads its PlayStation reports and sends the rotation/spring commands the way the console does (report 0x30); this is the part that's least certain. In **PS3** it switches the wheel to its native mode (documented in the Linux driver), it re-plugs once, and then everything is the well-known protocol. The G923 PS is switched to native mode the same way.
+- **Not tested on console yet.** Report layouts and commands come from the Linux driver (hid-lg4ff, new-lg4ff), GIMX and lib-g29, and are covered by PC tests. The log keeps the first 6 reports in hex to check the layout on a real wheel.
+
 ## v0.16: GTA VI 1:1 mouse aim and automatic vehicle controls
 
 Brought over from soldsawn's [ps5-gta6-rawaim](https://github.com/soldsawn/ps5-gta6-rawaim) (a GPL fork of this bridge), with extra safety checks. Only for **GTA VI `PPSA38500` v01.002.001**; on another version nothing changes.

@@ -69,6 +69,13 @@ typedef struct {
     int lang;             /* KBM_LANG_AUTO (follow the PS5 system language) / ES / EN */
     int notify_mode;      /* PS5 notification when switching on foot / vehicle */
     int game_hooks;       /* GTA VI: 1:1 raw mouse aim (patches the camera code) + live vehicle detection */
+    /* Logitech G29 / G923 (kbm_wheel.c) */
+    int wheel_ffb;        /* 1 = set the wheel's range per vehicle and its centering spring */
+    int wheel_spring;     /* centering spring strength, % */
+    int wheel_car, wheel_bike, wheel_air;   /* lock-to-lock rotation, degrees */
+    int wheel_adz;        /* steering anti-deadzone, % */
+    int wheel_pedal_adz;  /* pedal anti-deadzone, % */
+    int wheel_reverse;    /* H-shifter in R: gas pedal reverses */
     char default_profile[KBM_ID_LEN];   /* for games the database doesn't know */
     int n_titles;
     KbmTitleRule titles[KBM_MAX_TITLES];

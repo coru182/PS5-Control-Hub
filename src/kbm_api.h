@@ -53,6 +53,12 @@ typedef struct {
     char gta6[16];          /* GTA VI extras: off/waiting/unsupported/blocked/detect/attached/active */
     int gta6_vehicle;       /* -1 unknown, 0 on foot, 1 in a vehicle */
     uint32_t gta6_class;    /* vehicle class (vtable RVA), 0 = none */
+    int wheel;              /* 1 = a Logitech wheel is streaming (its name is in pad) */
+    int wheel_lock;         /* rotation in use, degrees */
+    int wheel_hw;           /* range the wheel itself was set to, 0 = not set */
+    int wheel_angle;        /* live: degrees from centre (+ = right) */
+    int wheel_gas, wheel_brake, wheel_clutch;   /* live: 0..100 */
+    int wheel_gear;         /* 0 = N, 1..6, 7 = R */
 } KbmRuntime;
 
 typedef struct {

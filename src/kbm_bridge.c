@@ -23,6 +23,7 @@
 #include "hid_boot.h"
 #include "kbm_pad.h"
 #include "kbm_gta6.h"
+#include "kbm_wheel.h"
 #include "controller_xbox.h"   /* Ghostcontrol: GIP handshake + Xbox One input parsing */
 
 #include <arpa/inet.h>
@@ -49,7 +50,7 @@
 #ifndef KBM_DIAG_ONLY
 #define KBM_DIAG_ONLY 0
 #endif
-#define KBM_VERSION "0.16"
+#define KBM_VERSION "0.17"
 
 extern void ghostpad_status_log(const char *fmt, ...);
 #define KLOG(...) ghostpad_status_log("[KBM] " __VA_ARGS__)
@@ -161,7 +162,9 @@ static int kbm_workers_busy_locked(void) {     /* keyboard/mouse workers only */
     for (int i = 0; i < MAX_WORKERS; ++i) n += g_workers[i].active && g_workers[i].pad.type == KBM_PAD_NONE;
     return n;
 }
-static KbmPadState g_pad;                 /* latest Xbox controller state, guarded by g_lock */
+static KbmPadState g_pad;                 /* latest Xbox controller / wheel state, guarded by g_lock */
+static uint64_t g_wheel_switch_block_until = 0;   /* compat wheel that didn't switch: leave it alone until then */
+static int g_wheel_switch_tries = 0;
 static uint32_t g_pad_reports = 0;
 static kbm_inject_cb g_inject;
 static kbm_notify_cb g_notify;
@@ -557,8 +560,16 @@ static int probe_device(const char *path, HidBootLayout *layout, KbmPadLayout *p
     int have = ioctl(fd, USB_GET_DEVICE_DESC, &dev) == 0 && UGETW(dev.idVendor) != KBM_SONY_VID;
     int desc = have && ioctl(fd, USB_GET_FULL_DESC, &ugd) == 0 && ugd.ugd_actlen <= sizeof(data);
     int ok = 0;
-    if (desc && hid_boot_find(data, ugd.ugd_actlen, layout)) ok |= PROBE_BOOT;
-    if (desc && pad && kbm_pad_find(data, ugd.ugd_actlen, pad)) ok |= PROBE_PAD;
+    KbmWheelId wid;
+    int is_wheel = have && kbm_wheel_identify(UGETW(dev.idVendor), UGETW(dev.idProduct), UGETW(dev.bcdDevice), &wid);
+    if (is_wheel && (wid.mode == KBM_WHEEL_COMPAT || wid.mode == KBM_WHEEL_G923_PS) && mono_ns() < g_wheel_switch_block_until)
+        is_wheel = 0;   /* a mode switch just failed: don't retry every second */
+    if (desc && !is_wheel && hid_boot_find(data, ugd.ugd_actlen, layout)) ok |= PROBE_BOOT;
+    if (desc && pad && !is_wheel && kbm_pad_find(data, ugd.ugd_actlen, pad)) ok |= PROBE_PAD;
+    if (desc && pad && is_wheel && kbm_wheel_find_iface(data, ugd.ugd_actlen, pad)) {
+        pad->wheel = wid.mode; pad->g923 = wid.g923;
+        ok |= PROBE_PAD;
+    }
     if (vid_out) *vid_out = have ? UGETW(dev.idVendor) : 0;
     if (pid_out) *pid_out = have ? UGETW(dev.idProduct) : 0;
     close(fd);
@@ -1070,6 +1081,210 @@ done:
     return NULL;
 }
 
+/* ---------------------------------------------------------------- Logitech wheel */
+/* One classic command on the interrupt OUT endpoint (ep index 1), [report id +] 7 bytes.
+ * Only called between IN transfers, so the completion is ours. 0 ok. */
+static int wheel_out(int fd, struct usb_fs_endpoint *eps, int report_id, const uint8_t cmd[7]) {
+    uint8_t b[8];
+    uint32_t n = 0;
+    if (report_id) b[n++] = (uint8_t)report_id;
+    memcpy(b + n, cmd, 7); n += 7;
+    void *bufs[1] = { b };
+    uint32_t lens[1] = { n };
+    eps[1].ppBuffer = bufs; eps[1].pLength = lens; eps[1].nFrames = 1;
+    eps[1].timeout = 100; eps[1].flags = 0; eps[1].aFrames = 0; eps[1].status = 0;
+    struct usb_fs_start st; memset(&st, 0, sizeof(st)); st.ep_index = 1;
+    if (ioctl(fd, USB_FS_START, &st) != 0) return -1;
+    for (int k = 0; k < 60; ++k) {
+        struct usb_fs_complete co; memset(&co, 0, sizeof(co)); co.ep_index = 1;
+        if (ioctl(fd, USB_FS_COMPLETE, &co) == 0) {
+            if (co.ep_index != 1) continue;          /* a late IN completion: not ours */
+            return eps[1].status == 0 ? 0 : -2;
+        }
+        if (errno != EBUSY) return -1;
+        sleep_ns(2000000ull);
+    }
+    struct usb_fs_stop sp; memset(&sp, 0, sizeof(sp)); sp.ep_index = 1; ioctl(fd, USB_FS_STOP, &sp);
+    return -3;
+}
+
+static void *wheel_thread(void *arg) {
+    KbmWorker *w = (KbmWorker *)arg;
+    const KbmPadLayout L = w->pad;
+    const KbmWheelId id = { L.wheel, L.g923 };
+    const char *name = kbm_wheel_name(&id);
+    const int rid = id.mode == KBM_WHEEL_PS ? 0x30 : 0;   /* PS mode: classic commands behind report ID 0x30 */
+    struct usb_fs_endpoint eps[2];
+    struct usb_fs_init init;
+    struct usb_fs_open op;
+    uint8_t buf[64];
+    void *bufs[1] = { buf };
+    uint32_t lens[1] = { 64 };
+    int fd = -1, inited = 0, in_open = 0, out_open = 0, streaming = 0, inverted = -1;
+    int sent_range = -1, sent_spring = -1, ffb_dead = 0, last_gear = -1;
+    uint32_t logged = 0, reports = 0;
+    KLOG("wheel worker %d %s %04x:%04x %s\n", w->idx, w->path, w->vid, w->pid, name);
+    fd = open(w->path, O_RDWR);
+    if (fd < 0) { KLOG("wheel open %s errno=%d\n", w->path, errno); goto done; }
+    { int i = L.iface; int rc = ioctl(fd, USB_IFACE_DRIVER_DETACH, &i); KLOG("wheel detach iface=%d rc=%d\n", L.iface, rc); }
+    sleep_ns(120000000ull);
+    memset(eps, 0, sizeof(eps)); memset(&init, 0, sizeof(init));
+    init.pEndpoints = eps; init.ep_index_max = 2;
+    if (ioctl(fd, USB_FS_INIT, &init) != 0) { KLOG("wheel FS_INIT errno=%d\n", errno); goto done; }
+    inited = 1;
+    memset(&op, 0, sizeof(op)); op.ep_index = 0; op.ep_no = (uint8_t)L.ep_in; op.max_bufsize = 64; op.max_frames = 1;
+    if (ioctl(fd, USB_FS_OPEN, &op) != 0) { KLOG("wheel IN 0x%02x errno=%d\n", L.ep_in & 0xff, errno); goto done; }
+    in_open = 1;
+    if (L.ep_out >= 0) {
+        memset(&op, 0, sizeof(op)); op.ep_index = 1; op.ep_no = (uint8_t)L.ep_out; op.max_bufsize = 64; op.max_frames = 1;
+        out_open = ioctl(fd, USB_FS_OPEN, &op) == 0;
+    }
+    KLOG("wheel endpoints: in 0x%02x out 0x%02x (%s)\n", L.ep_in & 0xff, L.ep_out & 0xff, out_open ? "open" : "none");
+
+    /* "Driving Force" compat mode or G923 PS mode: switch to native; the wheel re-plugs with its native id.
+     * The switch is undone by the wheel itself on its next USB reset / power cycle (lg4ff "revert mode"). */
+    if (id.mode == KBM_WHEEL_COMPAT || id.mode == KBM_WHEEL_G923_PS) {
+        uint8_t cmds[2][7]; int crid = 0;
+        int n = kbm_wheel_cmd_native_switch(&id, cmds, &crid);
+        if (KBM_DIAG_ONLY || !out_open || !n) {
+            KLOG("wheel: %s needs a switch to native mode (%s): not done\n", name, KBM_DIAG_ONLY ? "diagnostics ELF" : "no OUT endpoint");
+            goto done;
+        }
+        int rc = 0;
+        for (int k = 0; k < n; ++k) rc |= wheel_out(fd, eps, crid, cmds[k]);
+        ++g_wheel_switch_tries;
+        KLOG("wheel: switch to native mode sent (rc=%d, try %d); waiting for it to re-plug\n", rc, g_wheel_switch_tries);
+        if (g_wheel_switch_tries >= 3) {
+            g_wheel_switch_block_until = mono_ns() + 60000000000ull;
+            g_wheel_switch_tries = 0;
+            KLOG("wheel: it kept coming back in the same mode; leaving it alone for 60 s. Try the PS4 position of the switch\n");
+        }
+        sleep_ns(1500000000ull);
+        goto done;
+    }
+    g_wheel_switch_tries = 0;
+
+    eps[0].ppBuffer = bufs; eps[0].pLength = lens; eps[0].nFrames = 1;
+    eps[0].timeout = 50; eps[0].flags = USB_FS_FLAG_SINGLE_SHORT_OK | USB_FS_FLAG_MULTI_SHORT_OK;
+    while (g_running && !g_stop_requested && !g_retake_req) {
+        /* settings / vehicle changed: range and spring (between IN transfers) */
+        pthread_mutex_lock(&g_lock);
+        KbmWheelCfg wc = { g_cfg.wheel_car, g_cfg.wheel_bike, g_cfg.wheel_air, g_cfg.wheel_adz, g_cfg.wheel_pedal_adz, g_cfg.wheel_reverse };
+        int ffb = g_cfg.wheel_ffb, spring = g_cfg.wheel_spring;
+        int layer = g_engine.layer, axes_on = !(g_engine.map.has_layers && g_engine.layer == KBM_LAYER_FOOT);
+        pthread_mutex_unlock(&g_lock);
+        int want_range = ffb ? kbm_wheel_degrees(&wc, layer) : 900;
+        int want_spring = ffb ? spring : 0;
+        if (out_open && !ffb_dead && !KBM_DIAG_ONLY && (want_range != sent_range || want_spring != sent_spring)) {
+            uint8_t c[7], sc[2][7];
+            int rc = 0;
+            if (want_range != sent_range) { kbm_wheel_cmd_range(c, want_range); rc |= wheel_out(fd, eps, rid, c); }
+            if (want_spring != sent_spring) {
+                int n = kbm_wheel_cmd_spring(sc, want_spring);
+                for (int k = 0; k < n; ++k) rc |= wheel_out(fd, eps, rid, sc[k]);
+            }
+            KLOG("wheel: range %d deg, centering spring %d%%%s (rc=%d)\n", want_range, want_spring, rid ? " [PS mode, report 0x30]" : "", rc);
+            if (rc && sent_range < 0) { ffb_dead = 1; KLOG("wheel: commands not accepted, steering uses 900 degrees, no spring\n"); }
+            else { sent_range = want_range; sent_spring = want_spring; }
+        }
+        memset(buf, 0, sizeof(buf));
+        lens[0] = 64; eps[0].aFrames = 0; eps[0].status = 0;
+        eps[0].ppBuffer = bufs; eps[0].pLength = lens;
+        struct usb_fs_start st; memset(&st, 0, sizeof(st)); st.ep_index = 0;
+        if (ioctl(fd, USB_FS_START, &st) != 0) {
+            if (errno == EBUSY) { struct usb_fs_stop sp; memset(&sp, 0, sizeof(sp)); ioctl(fd, USB_FS_STOP, &sp); sleep_ns(5000000ull); continue; }
+            KLOG("wheel START errno=%d: wheel gone\n", errno);
+            break;
+        }
+        int ok = 0, gone = 0;
+        for (int k = 0; k < 120; ++k) {
+            struct usb_fs_complete co; memset(&co, 0, sizeof(co)); co.ep_index = 0;
+            if (ioctl(fd, USB_FS_COMPLETE, &co) == 0) { if (co.ep_index != 0) continue; ok = 1; break; }
+            if (errno == ENXIO || errno == ENOTTY || errno == ENODEV) { gone = 1; break; }
+            if (errno != EBUSY) break;
+            sleep_ns(500000ull);
+        }
+        if (gone) { KLOG("wheel COMPLETE: wheel gone\n"); break; }
+        if (!ok) { struct usb_fs_stop sp; memset(&sp, 0, sizeof(sp)); ioctl(fd, USB_FS_STOP, &sp); continue; }
+        if (eps[0].status != 0 || eps[0].aFrames == 0 || lens[0] == 0) continue;
+        uint32_t len = lens[0] > 64 ? 64 : lens[0];
+        if (logged < 6) {                         /* first reports in hex: checks the layout on a new wheel */
+            char hx[64 * 2 + 1];
+            for (uint32_t k = 0; k < len && k < 64; ++k) snprintf(hx + k * 2, 3, "%02x", buf[k]);
+            KLOG("wheel report #%u len=%u %s\n", logged + 1, (unsigned)len, hx);
+            ++logged;
+        }
+        if (inverted < 0) {
+            inverted = kbm_wheel_guess_inverted(id.mode, buf, len);
+            KLOG("wheel: pedals %s at rest\n", inverted ? "read max (inverted, normal for Logitech)" : "read 0");
+        }
+        KbmWheelRaw raw;
+        if (!kbm_wheel_parse(id.mode, buf, len, inverted, &raw)) continue;
+        ++reports;
+        KbmPadState ns;
+        int hw = sent_range > 0 && !ffb_dead ? sent_range : 900;
+        kbm_wheel_shape(&raw, &wc, layer, hw, axes_on, &ns);
+        if (raw.gear != last_gear) {
+            if (last_gear >= 0 || raw.gear) KLOG("wheel: gear %c\n", raw.gear == 7 ? 'R' : raw.gear ? (char)('0' + raw.gear) : 'N');
+            last_gear = raw.gear;
+        }
+        uint64_t now = mono_ns();
+        int first = 0;
+        pthread_mutex_lock(&g_lock);
+        if (!KBM_DIAG_ONLY) g_pad = ns;
+        ++g_pad_reports;
+        g_rt.wheel = 1;
+        g_rt.wheel_lock = kbm_wheel_degrees(&wc, layer);
+        g_rt.wheel_hw = sent_range > 0 && !ffb_dead ? sent_range : 0;
+        g_rt.wheel_angle = (int)(((int)raw.steer - 32768) * (long)hw / 65536);
+        g_rt.wheel_gas = raw.gas * 100 / 65535; g_rt.wheel_brake = raw.brake * 100 / 65535; g_rt.wheel_clutch = raw.clutch * 100 / 65535;
+        g_rt.wheel_gear = raw.gear;
+        if (!streaming) {
+            streaming = first = 1;
+            snprintf(g_rt.pad, sizeof(g_rt.pad), "%s", name);
+            refresh_status_locked();
+        }
+        int autoa = g_cfg.auto_activate;
+        pthread_mutex_unlock(&g_lock);
+        g_last_input_ns = now;
+        if (first) {
+            KLOG("%s streaming\n", name);
+            NOTIFY2("KBM: volante %s conectado", "KBM: %s wheel connected", name);
+        }
+        if (raw.buttons && !KBM_DIAG_ONLY && !g_activation_requested && autoa) {
+            g_activation_requested = 1;
+            KLOG("%s button pressed: auto-activating virtual DualSense\n", name);
+        }
+    }
+    /* leaving (F12, retake, unplugged): full range and the wheel's default spring back */
+    if (out_open && sent_range >= 0 && !ffb_dead && !KBM_DIAG_ONLY) {
+        uint8_t c[7], sc[2][7];
+        kbm_wheel_cmd_range(c, 900);
+        int rc = wheel_out(fd, eps, rid, c);
+        int n = kbm_wheel_cmd_spring(sc, 40);
+        for (int k = 0; k < n; ++k) rc |= wheel_out(fd, eps, rid, sc[k]);
+        KLOG("wheel: range 900, spring back to default (rc=%d)\n", rc);
+    }
+done:
+    if (in_open) { struct usb_fs_stop sp; memset(&sp, 0, sizeof(sp)); sp.ep_index = 0; ioctl(fd, USB_FS_STOP, &sp);
+                   struct usb_fs_close cl; memset(&cl, 0, sizeof(cl)); cl.ep_index = 0; ioctl(fd, USB_FS_CLOSE, &cl); }
+    if (out_open) { struct usb_fs_close cl; memset(&cl, 0, sizeof(cl)); cl.ep_index = 1; ioctl(fd, USB_FS_CLOSE, &cl); }
+    if (inited) { struct usb_fs_uninit un; memset(&un, 0, sizeof(un)); ioctl(fd, USB_FS_UNINIT, &un); }
+    if (fd >= 0) close(fd);
+    pthread_mutex_lock(&g_lock);
+    memset(&g_pad, 0, sizeof(g_pad));
+    if (streaming) { g_rt.pad[0] = 0; g_rt.wheel = 0; }
+    refresh_status_locked();
+    w->active = 0;
+    w->path[0] = '\0';
+    w->pad.type = KBM_PAD_NONE;
+    pthread_mutex_unlock(&g_lock);
+    if (streaming && !g_stop_requested && !g_retake_req)
+        NOTIFY2("KBM: volante %s desconectado", "KBM: %s wheel disconnected", name);
+    KLOG("wheel worker %d stopped (%u reports)\n", w->idx, (unsigned)reports);
+    return NULL;
+}
+
 static void *scanner_thread(void *unused) {
     (void)unused;
     while (g_running && !g_stop_requested) {
@@ -1144,8 +1359,9 @@ static void *scanner_thread(void *unused) {
                 for (int i = 0; i < MAX_WORKERS; ++i) in_use |= !strcmp(used[i], path);
                 int found = in_use ? 0 : probe_device(path, &layout, &pad, &vid, &pid);
                 if ((found & PROBE_PAD) && want_pad) {
-                    KLOG("matched USB %04x:%04x at %s: %s controller (iface %d, in 0x%02x, out 0x%02x)\n", vid, pid, path,
-                         kbm_pad_name(pad.type), pad.iface, pad.ep_in & 0xff, pad.ep_out & 0xff);
+                    KbmWheelId wid = { pad.wheel, pad.g923 };
+                    KLOG("matched USB %04x:%04x at %s: %s (iface %d, in 0x%02x, out 0x%02x)\n", vid, pid, path,
+                         pad.type == KBM_PAD_WHEEL ? kbm_wheel_name(&wid) : kbm_pad_name(pad.type), pad.iface, pad.ep_in & 0xff, pad.ep_out & 0xff);
                     pthread_mutex_lock(&g_lock);
                     KbmWorker *w = &g_workers[free_slot];
                     memset(w, 0, sizeof(*w));
@@ -1157,7 +1373,7 @@ static void *scanner_thread(void *unused) {
                     w->active = 1;
                     pthread_mutex_unlock(&g_lock);
                     pthread_t tid;
-                    if (pthread_create(&tid, NULL, pad_thread, w) == 0) pthread_detach(tid);
+                    if (pthread_create(&tid, NULL, pad.type == KBM_PAD_WHEEL ? wheel_thread : pad_thread, w) == 0) pthread_detach(tid);
                     else { pthread_mutex_lock(&g_lock); w->active = 0; w->pad.type = KBM_PAD_NONE; pthread_mutex_unlock(&g_lock); }
                     free_slot = -1;   /* one new device per pass */
                     continue;

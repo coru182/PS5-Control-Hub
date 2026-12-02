@@ -136,6 +136,14 @@ try:
     assert api("/api/global?game_hooks=1")[1]["ok"] and api("/api/state")[1]["config"]["game_hooks"] == 1
     assert api("/api/stick?on=1")[1]["ok"] and api("/api/state")[1]["runtime"]["stick_mode"] == 1
     assert api("/api/stick?on=0")[1]["ok"] and api("/api/state")[1]["runtime"]["stick_mode"] == 0
+    # steering wheel settings (clamped), runtime fields present
+    c = api("/api/state")[1]["config"]
+    assert c["wheel_ffb"] == 1 and c["wheel_spring"] == 40 and c["wheel_car"] == 720 and c["wheel_bike"] == 180 and c["wheel_adz"] == 25
+    assert api("/api/global?wheel_car=2000&wheel_bike=10&wheel_adz=99&wheel_spring=70&wheel_ffb=0&wheel_reverse=0")[1]["ok"]
+    c = api("/api/state")[1]["config"]
+    assert c["wheel_car"] == 900 and c["wheel_bike"] == 40 and c["wheel_adz"] == 50 and c["wheel_spring"] == 70 and c["wheel_ffb"] == 0 and c["wheel_reverse"] == 0
+    assert api("/api/global?wheel_car=720&wheel_bike=180&wheel_adz=25&wheel_spring=40&wheel_ffb=1&wheel_reverse=1")[1]["ok"]
+    assert api("/api/state")[1]["runtime"]["wheel"] == 0
     assert api("/api/bind?profile=re2r&action=aim&slot=1&key=F9")[1]["ok"] is False
     assert api("/api/bind?profile=re2r&action=aim&slot=1&key=F11")[1]["ok"] is False
     assert api("/api/bind?profile=re2r&action=aim&slot=1&key=F10")[1]["ok"] is False
@@ -147,7 +155,7 @@ try:
 
     ini = open(cfg_out).read()
     assert "notify_mode=1" in ini and "curve=40" in ini and "deadzone=24" in ini
-    assert "lang=auto" in ini and "idle_exit_min=0" in ini and "ads_pct=220" in ini and "pointer_sens=50" in ini and "game_hooks=1" in ini
+    assert "lang=auto" in ini and "idle_exit_min=0" in ini and "ads_pct=220" in ini and "pointer_sens=50" in ini and "game_hooks=1" in ini and "wheel_car=720" in ini
     assert "PPSA04289=requiem" in ini and "[profile.re2r]" not in ini and "[profile.requiem]" in ini and "[profile.elden_ring]" not in ini and "key.heal=Q,H" in ini and "inject_hz=120" in ini
 
     # custom profiles: export a built-in, change it, import it back; import a new one; delete
