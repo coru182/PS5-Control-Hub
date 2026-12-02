@@ -201,7 +201,7 @@ typedef struct { char label[64], label_en[64]; } ActText;
 int kbm_custom_load(KbmConfig *c, const char *json, size_t len, char *err, size_t errn) {
     static KbmProfile np;
     static ActText txt[KBM_MAX_ACTIONS];
-    static char name[64], name_en[64], tmpl[KBM_ID_LEN], notes[1024], tips[1024], tips_en[1024];
+    static char name[64], name_en[64], tmpl[KBM_ID_LEN], notes[2048], tips[2048], tips_en[2048];
     J j = { json, json + len, 0, {0} };
     char k[32], s[64];
     int no_auto_move = 0, have_id = 0, first;

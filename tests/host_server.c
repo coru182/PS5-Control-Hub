@@ -62,6 +62,7 @@ static int fake_autostart(void *u, int on, char *msg, size_t n) {
 static void fake_pointer(void *u, int on) { (void)u; rt.pointer_mode = on; }
 static void fake_layer(void *u, int l) { (void)u; rt.layer = l; }
 static void fake_stick(void *u, int on) { (void)u; rt.stick_mode = on; }
+static void fake_pause(void *u, int on) { (void)u; rt.paused = on; }
 static int retakes = 0;
 static void fake_retake(void *u) { (void)u; ++retakes; }
 static int fake_diag(void *u, char *buf, size_t n) { (void)u; return snprintf(buf, n, "--- system ---\nfirmware: host test\n"); }
@@ -95,7 +96,7 @@ int main(int argc, char **argv) {
     if (getenv("KBM_FAKE_GTA6")) {   /* GTA VI in a car with 1:1 aim (run with title PPSA38500) */
         snprintf(rt.gta6, sizeof(rt.gta6), "active"); rt.gta6_vehicle = 1; rt.gta6_class = 0x0a2df1d8; rt.layer = 1;
     }
-    KbmApi api = { &cfg, &rt, NULL, lk, ul, changed, cap_start, cap_cancel, do_stop, fake_autostart, fake_pointer, fake_layer, pdir, fake_retake, fake_diag, fake_stick };
+    KbmApi api = { &cfg, &rt, NULL, lk, ul, changed, cap_start, cap_cancel, do_stop, fake_autostart, fake_pointer, fake_layer, pdir, fake_retake, fake_diag, fake_stick, fake_pause };
     if (kbm_http_start(port, &api) != 0) { perror("kbm_http_start"); return 1; }
     printf("host_server listening on %d\n", port); fflush(stdout);
     while (!stop_flag) usleep(100000);

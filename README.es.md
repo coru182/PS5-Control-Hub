@@ -35,6 +35,7 @@ Teclado y mouse en cualquier juego de PS5, sin adaptadores ni PC. Un payload par
 | Tecla | Qué hace |
 |---|---|
 | Windows | Botón PS |
+| F6 | Pausa: el DualSense virtual se va para jugar con uno real; F6 otra vez lo trae |
 | F7 | GTA VI: modo stick para minijuegos (mouse = stick derecho, WASD = stick izquierdo) |
 | F8 | Activar el mando a mano (si desactivaste el arranque automático); con el mando ya activo, reconectar teclado y mouse |
 | F9 | Mouse como cursor / como cámara |

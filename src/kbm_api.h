@@ -59,6 +59,7 @@ typedef struct {
     int wheel_angle;        /* live: degrees from centre (+ = right) */
     int wheel_gas, wheel_brake, wheel_clutch;   /* live: 0..100 */
     int wheel_gear;         /* 0 = N, 1..6, 7 = R */
+    int paused;             /* F6: virtual DualSense deleted, a real DualSense plays */
 } KbmRuntime;
 
 typedef struct {
@@ -80,6 +81,7 @@ typedef struct {
     /* system part of the diagnostics report (firmware, devices, log tail). lock NOT held; returns length */
     int  (*diag_extra)(void *user, char *buf, size_t n);
     void (*set_stick)(void *user, int on);               /* lock held: GTA VI stick / minigame mode (F7) */
+    void (*set_paused)(void *user, int on);              /* lock held: F6, virtual DualSense off */
 } KbmApi;
 
 /* Full state: {"runtime":{...},"config":{...},"keys":[...]}. Takes the lock.

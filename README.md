@@ -35,6 +35,7 @@ Keyboard and mouse in any PS5 game, with no adapter and no PC. A payload for jai
 | Key | What it does |
 |---|---|
 | Windows | PS button |
+| F6 | Pause: the virtual DualSense goes away so you can play with a real one; F6 again brings it back |
 | F7 | GTA VI: stick mode for minigames (mouse = right stick, WASD = left stick) |
 | F8 | Start the controller by hand (if you turned off automatic start); once it's active, reconnect the keyboard and mouse |
 | F9 | Mouse as cursor / as camera |

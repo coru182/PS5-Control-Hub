@@ -82,6 +82,7 @@ static void rt_json(KbmJson *j, const KbmRuntime *r) {
     kbm_json_str(j, r->ip);
     kbm_json_fmt(j, ",\"sys_lang\":\"%s\",\"lang\":\"%s\"", r->sys_lang ? kbm_lang_code(r->sys_lang) : "", kbm_lang_code(r->lang));
     kbm_json_raw(j, ",\"pad\":"); kbm_json_str(j, r->pad);
+    kbm_json_fmt(j, ",\"paused\":%d", r->paused);
     kbm_json_fmt(j, ",\"stick_mode\":%d,\"gta6\":", r->stick_mode); kbm_json_str(j, r->gta6[0] ? r->gta6 : "off");
     kbm_json_fmt(j, ",\"gta6_vehicle\":%d,\"gta6_class\":\"%08x\"", r->gta6_vehicle, r->gta6_class);
     kbm_json_fmt(j, ",\"wheel\":%d,\"wheel_lock\":%d,\"wheel_hw\":%d,\"wheel_angle\":%d,\"wheel_gas\":%d,\"wheel_brake\":%d,\"wheel_clutch\":%d,\"wheel_gear\":%d",
@@ -280,6 +281,11 @@ int kbm_api_command(KbmApi *api, const char *path, const KbmQuery *q, char *out,
         int on = 0;
         get_int(q, "on", &on);
         if (api->set_pointer) api->set_pointer(api->user, on ? 1 : 0);
+        code = reply(out, n, 1, NULL, NULL, NULL);
+    } else if (!strcmp(path, "/api/pause")) {
+        int on = 0;
+        get_int(q, "on", &on);
+        if (api->set_paused) api->set_paused(api->user, on ? 1 : 0);
         code = reply(out, n, 1, NULL, NULL, NULL);
     } else if (!strcmp(path, "/api/stick")) {
         int on = 0;

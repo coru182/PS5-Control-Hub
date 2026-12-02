@@ -50,7 +50,7 @@
 #ifndef KBM_DIAG_ONLY
 #define KBM_DIAG_ONLY 0
 #endif
-#define KBM_VERSION "0.17"
+#define KBM_VERSION "0.18"
 
 extern void ghostpad_status_log(const char *fmt, ...);
 #define KLOG(...) ghostpad_status_log("[KBM] " __VA_ARGS__)
@@ -218,6 +218,7 @@ static void refresh_status_locked(void) {
     else if (!g_want_capture) set_status("native");
     else if (g_diag_release_until) set_status("released");
     else if (KBM_DIAG_ONLY) set_status("diag");
+    else if (g_rt.paused) set_status("paused");
     else if (g_rt.vda && (g_rt.receiver || g_pad.connected)) set_status("active");
     else set_status("waiting");
 }
@@ -337,6 +338,18 @@ static const char *layer_name(int l) {
 }
 static void api_set_pointer(void *u, int on) { (void)u; set_pointer_locked(on, "web UI"); }
 static void api_set_stick(void *u, int on) { (void)u; set_stick_locked(on, "web UI"); }
+/* F6 (soldsawn's ps5-gta6-rawaim, Issue #2): the virtual DualSense is deleted so a real DualSense
+ * can take over; F6 again creates it again. gc_main.c does the delete / create. lock held. */
+static volatile int g_pause_notify = -1;
+static void set_paused_locked(int on, const char *why) {
+    if (g_rt.paused == on) return;
+    g_rt.paused = on;
+    kbm_reset_motion(&g_engine);
+    refresh_status_locked();
+    g_pause_notify = on;
+    KLOG("bridge %s (%s)\n", on ? "PAUSED: virtual DualSense off" : "RESUMED", why);
+}
+static void api_set_paused(void *u, int on) { (void)u; set_paused_locked(on, "web UI"); }
 static void api_set_layer(void *u, int layer) {   /* lock held */
     (void)u;
     kbm_set_layer(&g_engine, layer);
@@ -470,7 +483,18 @@ static void *inject_thread(void *unused) {
         int hz = kbm_config_effective_hz(&g_cfg);
         pthread_mutex_unlock(&g_lock);
         const uint64_t period = 1000000000ull / (uint64_t)hz;
-        if (!g_injection_enabled) { sleep_ns(16000000); next = mono_ns(); continue; }
+        if (!g_injection_enabled || g_rt.paused) {
+            if (g_rt.paused) {                    /* keep GTA VI raw aim off while the real DualSense plays */
+                pthread_mutex_lock(&g_lock);
+                int is_gta6 = !strcmp(g_rt.title, GTA6_TITLE_ID), hooks = g_cfg.game_hooks;
+                pthread_mutex_unlock(&g_lock);
+                gta6_poll(mono_ns(), is_gta6, hooks);
+                gta6_set_wanted(0);
+                g_raw_active = 0;
+            }
+            was_enabled = 0;
+            sleep_ns(16000000); next = mono_ns(); continue;
+        }
         if (!was_enabled) {
             was_enabled = 1;
             pthread_mutex_lock(&g_lock);
@@ -667,7 +691,7 @@ static int reclaim_ifaces(int fd, const HidBootLayout *l, const char *path) {
 typedef struct {
     int owner;               /* worker index */
     unsigned mouse_logged, kb_logged;
-    int f7_was, f8_was, f9_was, f10_was, f11_was, f12_was;
+    int f6_was, f7_was, f8_was, f9_was, f10_was, f11_was, f12_was;
 } KbmSinkCtx;
 
 static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uint64_t t_ns) {
@@ -720,9 +744,10 @@ static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uin
     if (kind == KBM_KIND_KEYBOARD) {
         ++g_win_kb;
         ++g_kb_since_take;
-        int slots = 0, f7 = 0, f8 = 0, f9 = 0, f10 = 0, f11 = 0, f12 = 0;
+        int slots = 0, f6 = 0, f7 = 0, f8 = 0, f9 = 0, f10 = 0, f11 = 0, f12 = 0;
         for (int j = 2; j < 8; ++j) {
             if (buf[j]) ++slots;
+            if (buf[j] == KBM_KEY_F6) f6 = 1;
             if (buf[j] == KBM_KEY_F7) f7 = 1;
             if (buf[j] == KBM_KEY_F8) f8 = 1;
             if (buf[j] == KBM_KEY_F9) f9 = 1;
@@ -767,6 +792,11 @@ static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uin
             set_pointer_locked(!g_engine.pointer_mode, "F9");
             pthread_mutex_unlock(&g_lock);
         }
+        if (f6 && !c->f6_was && !KBM_DIAG_ONLY) {   /* pause: hand the game to a real DualSense */
+            pthread_mutex_lock(&g_lock);
+            set_paused_locked(!g_rt.paused, "F6");
+            pthread_mutex_unlock(&g_lock);
+        }
         if (f7 && !c->f7_was && !KBM_DIAG_ONLY) {   /* GTA VI: stick mode for minigames */
             pthread_mutex_lock(&g_lock);
             if (!strcmp(g_rt.title, GTA6_TITLE_ID) || g_stick_mode) set_stick_locked(!g_stick_mode, "F7");
@@ -776,7 +806,7 @@ static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uin
             g_open_settings_req = 1;
             KLOG("F11 pressed: opening settings page in the PS5 browser\n");
         }
-        c->f7_was = f7; c->f8_was = f8; c->f9_was = f9; c->f10_was = f10; c->f11_was = f11; c->f12_was = f12;
+        c->f6_was = f6; c->f7_was = f7; c->f8_was = f8; c->f9_was = f9; c->f10_was = f10; c->f11_was = f11; c->f12_was = f12;
     } else {
         ++g_win_mouse;
         ++g_mouse_since_take;
@@ -1689,6 +1719,12 @@ static void *watch_thread(void *unused) {
                                         "KBM: pointer mode (mouse = cursor). F9 or PS button to go back"));
             else NOTIFY("%s", kbm_tr("KBM: mouse = camara", "KBM: mouse = camera"));
         }
+        if (g_pause_notify >= 0) {
+            int on = g_pause_notify;
+            g_pause_notify = -1;
+            if (on) NOTIFY("%s", kbm_tr("KBM: DualSense virtual apagado. Usa tu DualSense; F6 para volver (apaga antes el DualSense)",
+                                        "KBM: virtual DualSense off. Use your DualSense; F6 to come back (turn the DualSense off first)"));
+        }
         if (g_stick_notify >= 0) {
             int on = g_stick_notify;
             g_stick_notify = -1;
@@ -1783,6 +1819,7 @@ int kbm_bridge_start(kbm_inject_cb inject, kbm_notify_cb notify) {
     g_api.set_autostart = api_set_autostart;
     g_api.set_pointer = api_set_pointer;
     g_api.set_stick = api_set_stick;
+    g_api.set_paused = api_set_paused;
     g_api.set_layer = api_set_layer;
     g_api.profiles_dir = KBM_PROFILES_DIR;
     g_api.retake = api_retake;
@@ -1831,6 +1868,18 @@ uint32_t kbm_bridge_idle_seconds(void) {
     return (uint32_t)((now - last) / 1000000000ull);
 }
 void kbm_bridge_enable_injection(void) { if (!KBM_DIAG_ONLY) g_injection_enabled = 1; }
+void kbm_bridge_disable_injection(void) { g_injection_enabled = 0; }
+int kbm_bridge_is_paused(void) {
+    pthread_mutex_lock(&g_lock);
+    int p = g_rt.paused;
+    pthread_mutex_unlock(&g_lock);
+    return p;
+}
+void kbm_bridge_set_paused(int on) {
+    pthread_mutex_lock(&g_lock);
+    set_paused_locked(on ? 1 : 0, "virtual DualSense");
+    pthread_mutex_unlock(&g_lock);
+}
 void kbm_bridge_set_vda(int created) {
     pthread_mutex_lock(&g_lock);
     g_rt.vda = created;

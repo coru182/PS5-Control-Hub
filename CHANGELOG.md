@@ -2,6 +2,19 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## v0.18: mod menu keys, F6 pause for a real DualSense
+
+- **GTA VI mod keys** (in the GTA VI profile; rebindable like any other key):
+  - **F1 = R3 + D-pad Right:** opens the **Leonida mod menu** (v0.3b1). With VI-Patch it's also VI-Patch's first-person toggle: same buttons. Leonida's own notes say not to run it together with VI-Patch or other GTA VI patches.
+  - **F2 = R3 + D-pad Left:** VI-Patch freecam. While it's on, the 1:1 aim steps aside and WASD / mouse drive the sticks, which is what freecam needs.
+  - **F3 / F4 = L3 + D-pad Right / Left:** VI-Patch custom radio next / previous song.
+  - **F5 = L3 + Square:** the other GTA VI mod menu combo reported by Insider Gaming (unverified).
+  - In menus: arrows = D-pad, Enter = Cross, Backspace = Circle (already in the profile).
+  - Without the mod these keys just press those buttons (R3 is crouch), so they're labelled with the mod's name.
+- **F6 = pause** (from soldsawn's ps5-gta6-rawaim, his Issue #2 fix): deletes the virtual DualSense so you can pick up a real DualSense (press its PS button). F6 again brings the virtual one back; turn the DualSense off first. If it can't come back, it stays paused and tells you, so the real DualSense keeps working. The bridge forgets the old virtual controller's id before making a new one (soldsawn's fix for the reconnect). Also a button on the settings page. F6 is now a reserved key in every game.
+- Imported/exported profiles can carry tips and notes up to 2 KB (was 1 KB).
+- **Not tested on console yet.** The F6 delete / re-create path is soldsawn's, tested in his fork.
+
 ## v0.17: Logitech G29 / G923 steering wheel
 
 - **Logitech G29 and G923 (PlayStation versions) over USB** drive the same virtual DualSense, so they work in games without wheel support, like GTA VI: steering = left stick, gas = R2, brake = L2, and the wheel's buttons are the DualSense buttons printed on them (paddles = R1/L1). Plug it in and press a button.

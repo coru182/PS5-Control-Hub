@@ -136,6 +136,8 @@ try:
     assert api("/api/global?game_hooks=1")[1]["ok"] and api("/api/state")[1]["config"]["game_hooks"] == 1
     assert api("/api/stick?on=1")[1]["ok"] and api("/api/state")[1]["runtime"]["stick_mode"] == 1
     assert api("/api/stick?on=0")[1]["ok"] and api("/api/state")[1]["runtime"]["stick_mode"] == 0
+    assert api("/api/pause?on=1")[1]["ok"] and api("/api/state")[1]["runtime"]["paused"] == 1
+    assert api("/api/pause?on=0")[1]["ok"] and api("/api/state")[1]["runtime"]["paused"] == 0
     # steering wheel settings (clamped), runtime fields present
     c = api("/api/state")[1]["config"]
     assert c["wheel_ffb"] == 1 and c["wheel_spring"] == 40 and c["wheel_car"] == 720 and c["wheel_bike"] == 180 and c["wheel_adz"] == 25

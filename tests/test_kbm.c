@@ -389,7 +389,12 @@ static void test_vehicle_layers(void) {
         kb(&s, 0, B, 0); kb(&s, 0, 0, 0); assert(s.layer == KBM_LAYER_VEHICLE);
         kb(&s, 0, F, 0); kb(&s, 0, 0, 0); assert(s.layer == KBM_LAYER_VEHICLE);
         s.auto_layer = 0;
-        assert(kbm_key_reserved(KBM_KEY_F7));
+        assert(kbm_key_reserved(KBM_KEY_F7) && kbm_key_reserved(KBM_KEY_F6));
+        /* mod menu / VI-Patch combos: both buttons on the same frame */
+        kb(&s, 0, 0x3a, 0); kbm_frame(&s, 9, &f); assert(f.buttons == (KBM_BTN_R3 | KBM_BTN_RIGHT));    /* F1 */
+        kb(&s, 0, 0, 0);
+        kb(&s, 0, 0x3e, 0); kbm_frame(&s, 10, &f); assert(f.buttons == (KBM_BTN_L3 | KBM_BTN_SQUARE)); /* F5 */
+        kb(&s, 0, 0, 0);
         /* vehicle classes learned with B are saved and read back */
         const char *lp = "gta6_vehicles_test.txt";
         remove(lp);

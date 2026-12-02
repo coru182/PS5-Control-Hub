@@ -2,6 +2,19 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.18: teclas para menús de mods, F6 pausa para un DualSense real
+
+- **Teclas de mods en GTA VI** (en el perfil de GTA VI; se pueden cambiar como cualquier tecla):
+  - **F1 = R3 + Derecha:** abre el **menú de mods Leonida** (v0.3b1). Con VI-Patch es también su cambio a primera persona: mismos botones. Las notas de Leonida dicen que no se use junto con VI-Patch ni otros parches de GTA VI.
+  - **F2 = R3 + Izquierda:** cámara libre de VI-Patch. Mientras está activa, la puntería 1:1 se hace a un lado y WASD / mouse manejan los sticks, que es lo que necesita la cámara libre.
+  - **F3 / F4 = L3 + Derecha / Izquierda:** siguiente / anterior canción de la radio propia de VI-Patch.
+  - **F5 = L3 + Cuadrado:** la otra combinación de menú de mods de GTA VI que publicó Insider Gaming (sin verificar).
+  - En los menús: flechas = cruceta, Enter = Cruz, Retroceso = Círculo (ya estaban en el perfil).
+  - Sin el mod estas teclas solo aprietan esos botones (R3 es agacharse), por eso llevan el nombre del mod.
+- **F6 = pausa** (de ps5-gta6-rawaim de soldsawn, su arreglo del Issue #2): borra el DualSense virtual para que puedas agarrar un DualSense real (apretá su botón PS). F6 otra vez trae el virtual; apagá antes el DualSense. Si no puede volver, queda en pausa y te avisa, así el DualSense real sigue andando. El bridge olvida el id del mando virtual anterior antes de crear uno nuevo (el arreglo de soldsawn para la reconexión). También hay un botón en la página de ajustes. F6 pasa a ser tecla reservada en todos los juegos.
+- Los perfiles importados/exportados pueden traer consejos y notas de hasta 2 KB (antes 1 KB).
+- **Todavía no probado en consola.** El borrado / recreado del F6 es de soldsawn, probado en su fork.
+
 ## v0.17: volante Logitech G29 / G923
 
 - **Logitech G29 y G923 (versiones PlayStation) por USB** manejan el mismo DualSense virtual, así funcionan en juegos sin soporte de volante, como GTA VI: dirección = stick izquierdo, acelerador = R2, freno = L2, y los botones del volante son los botones del DualSense que tienen impresos (levas = R1/L1). Enchufalo y apretá un botón.

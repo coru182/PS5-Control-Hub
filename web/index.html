@@ -246,7 +246,7 @@ es: {
   h_status:"Estado", h_game:"Juego actual", h_profile:"Perfil", h_binds:"Asignación de teclas", h_general:"General", h_titles:"Juegos recordados",
   editing:"Perfil que estás editando (no cambia el del juego):",
   btn_default:"Usar como perfil por defecto (juegos que no reconozco)", btn_reset:"Restaurar teclas de fábrica",
-  binds_help:"Tocá <b>Capturar</b> y apretá la tecla o botón del mouse nuevo en el teclado conectado a la PS5. También podés elegirla de la lista. F7, F8, F9, F10, F11 y F12 están reservadas.",
+  binds_help:"Tocá <b>Capturar</b> y apretá la tecla o botón del mouse nuevo en el teclado conectado a la PS5. También podés elegirla de la lista. F6, F7, F8, F9, F10, F11 y F12 están reservadas.",
   th_action:"Acción", th_pad:"Mando", th_key1:"Tecla 1", th_key2:"Tecla 2",
   lang_label:"Idioma / Language:", lang_auto:"Automático (idioma de la PS5)",
   hz_label:"Frecuencia de inyección", hz_auto:"Auto (250 Hz, sirve para 30/60/120 fps)",
@@ -272,7 +272,7 @@ es: {
   opt_openpage:"Al abrir el ícono \"PS5 KBM Bridge\", mostrar esta página en la PS5",
   idle_label:"Apagar si no se usa", idle_0:"Nunca (recomendado con autoarranque)", idle_15:"Después de 15 min", idle_30:"Después de 30 min", idle_60:"Después de 60 min",
   saved_at:"Ajustes guardados en la PS5: /data/ps5-kbm/config.ini", btn_stop:"Detener bridge",
-  st_waiting:"Esperando teclado y mouse", st_active:"Activo", st_native:"Juego nativo: teclado/mouse en la PS5", st_released:"Teclado y mouse devueltos a la PS5", st_stopped:"Detenido", st_diag:"Diagnóstico (sin mando virtual)",
+  st_waiting:"Esperando teclado y mouse", st_paused:"En pausa: juega con tu DualSense (F6 para volver)", pause_on:"Usar un DualSense real", pause_off:"Volver a teclado y mouse", st_active:"Activo", st_native:"Juego nativo: teclado/mouse en la PS5", st_released:"Teclado y mouse devueltos a la PS5", st_stopped:"Detenido", st_diag:"Diagnóstico (sin mando virtual)",
   k_status:"Estado", k_game:"Juego", k_profile:"Perfil en uso", k_receiver:"Teclado y mouse", k_vda:"Mando virtual", k_inject:"Inyección", k_lat:"Latencia p50 / p95", k_reports:"Reportes 5 s (tecl./mouse)", k_mouse:"Mouse",
   v_menu:"Ninguno (menú)", v_native:"Nativo", v_rx_bridge:"Tomado por el bridge", v_rx_ps5:"En la PS5", v_connected:"Conectado", v_no:"No", v_cursor:"Cursor (modo puntero)", v_camera:"Cámara", v_dpad:"Mueve la cruceta (menú)",
   ptr_to_cam:"Usar mouse como cámara", ptr_to_cur:"Usar mouse como cursor",
@@ -320,7 +320,7 @@ en: {
   h_status:"Status", h_game:"Current game", h_profile:"Profile", h_binds:"Key bindings", h_general:"General", h_titles:"Remembered games",
   editing:"Profile you are editing (doesn't change the game's profile):",
   btn_default:"Use as default profile (games I don't recognise)", btn_reset:"Restore factory keys",
-  binds_help:"Tap <b>Capture</b> and press the new key or mouse button on the keyboard connected to the PS5. You can also pick it from the list. F7, F8, F9, F10, F11 and F12 are reserved.",
+  binds_help:"Tap <b>Capture</b> and press the new key or mouse button on the keyboard connected to the PS5. You can also pick it from the list. F6, F7, F8, F9, F10, F11 and F12 are reserved.",
   th_action:"Action", th_pad:"Controller", th_key1:"Key 1", th_key2:"Key 2",
   lang_label:"Idioma / Language:", lang_auto:"Automatic (PS5 language)",
   hz_label:"Injection rate", hz_auto:"Auto (250 Hz, works for 30/60/120 fps)",
@@ -346,7 +346,7 @@ en: {
   opt_openpage:"When opening the \"PS5 KBM Bridge\" icon, show this page on the PS5",
   idle_label:"Turn off when idle", idle_0:"Never (recommended with autostart)", idle_15:"After 15 min", idle_30:"After 30 min", idle_60:"After 60 min",
   saved_at:"Settings saved on the PS5: /data/ps5-kbm/config.ini", btn_stop:"Stop bridge",
-  st_waiting:"Waiting for keyboard and mouse", st_active:"Active", st_native:"Native game: keyboard/mouse on the PS5", st_released:"Keyboard and mouse handed back to the PS5", st_stopped:"Stopped", st_diag:"Diagnostics (no virtual controller)",
+  st_waiting:"Waiting for keyboard and mouse", st_paused:"Paused: play with your DualSense (F6 to come back)", pause_on:"Use a real DualSense", pause_off:"Back to keyboard and mouse", st_active:"Active", st_native:"Native game: keyboard/mouse on the PS5", st_released:"Keyboard and mouse handed back to the PS5", st_stopped:"Stopped", st_diag:"Diagnostics (no virtual controller)",
   k_status:"Status", k_game:"Game", k_profile:"Profile in use", k_receiver:"Keyboard and mouse", k_vda:"Virtual controller", k_inject:"Injection", k_lat:"Latency p50 / p95", k_reports:"Reports 5 s (kbd/mouse)", k_mouse:"Mouse",
   v_menu:"None (menu)", v_native:"Native", v_rx_bridge:"Held by the bridge", v_rx_ps5:"On the PS5", v_connected:"Connected", v_no:"No", v_cursor:"Cursor (pointer mode)", v_camera:"Camera", v_dpad:"Moves the D-pad (menu)",
   ptr_to_cam:"Use mouse as camera", ptr_to_cur:"Use mouse as cursor",
@@ -483,9 +483,11 @@ function renderRuntime(){
    * replaced between press and release (or while a picker is open) loses the click. */
   if (setHTML($("ptrRow"), `<button class="small" id="ptrBtn">${esc(r.pointer_mode ? t("ptr_to_cam") : t("ptr_to_cur"))} (F9)</button>
       <button class="small" id="retakeBtn" title="${esc(t("retake_help"))}">${esc(t("retake"))} (F8)</button>`
-      + (r.title === "PPSA38500" || r.stick_mode ? `<button class="small ${r.stick_mode ? "on" : ""}" id="stickBtn">${esc(r.stick_mode ? t("stick_off") : t("stick_on"))} (F7)</button>` : ""))) {
+      + (r.title === "PPSA38500" || r.stick_mode ? `<button class="small ${r.stick_mode ? "on" : ""}" id="stickBtn">${esc(r.stick_mode ? t("stick_off") : t("stick_on"))} (F7)</button>` : "")
+      + (r.vda || r.paused ? `<button class="small ${r.paused ? "on" : ""}" id="pauseBtn">${esc(r.paused ? t("pause_off") : t("pause_on"))} (F6)</button>` : ""))) {
     $("ptrBtn").onclick = () => call("/api/pointer", {on: S.runtime.pointer_mode ? 0 : 1});
     if ($("stickBtn")) $("stickBtn").onclick = () => call("/api/stick", {on: S.runtime.stick_mode ? 0 : 1});
+    if ($("pauseBtn")) $("pauseBtn").onclick = () => call("/api/pause", {on: S.runtime.paused ? 0 : 1});
     $("retakeBtn").onclick = () => call("/api/retake").then(j => { if (j && j.ok) toast(t("retake_ok")); });
   }
 
