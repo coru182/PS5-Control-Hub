@@ -142,7 +142,33 @@ const PORT = 18111, OUT = process.argv[2] || '.';
       if (await page.$eval('#gameSec h2', e => e.textContent) !== 'Juego actual') throw new Error('back to auto (es)');
       await page.close();
     }
+    // ---- GTA VI: raw aim status, vehicle, F7 button, key reference, game hooks setting ----
+    {
+      const P6 = PORT + 1;
+      const s6 = spawn(path.join(__dirname, 'host_server'), [String(P6), '-', 'PPSA38500'], { env: { ...process.env, KBM_FAKE_GTA6: '1' } });
+      await new Promise(r => s6.stdout.once('data', r));
+      try {
+        const page = await browser.newPage({ viewport: {width: 390, height: 844} });
+        page.on('pageerror', e => errors.push('gta6: ' + e.message));
+        await page.goto(`http://127.0.0.1:${P6}/`);
+        await page.waitForSelector('#binds tr');
+        const stats = await page.$eval('#stats', e => e.textContent);
+        if (!stats.includes('Puntería 1:1 activa · en vehículo')) throw new Error('gta6 status ' + stats);
+        if (!(await page.isVisible('#refSec'))) throw new Error('key reference hidden');
+        const ref = await page.$eval('#refGrid', e => e.textContent);
+        if (!ref.includes('R2W') || !ref.includes('L3+R3V')) throw new Error('key reference (car layer) ' + ref);
+        if (!(await page.isChecked('#hooks'))) throw new Error('hooks checkbox');
+        await page.click('#stickBtn'); await page.waitForTimeout(600);
+        const r6 = await (await browserReq.get(`http://127.0.0.1:${P6}/api/state`)).json();
+        if (r6.runtime.stick_mode !== 1) throw new Error('stick mode via button');
+        if (!(await page.$eval('#stats', e => e.textContent.includes('modo stick, F7')))) throw new Error('mouse row stick');
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        if (overflow > 2) throw new Error('gta6 horizontal overflow ' + overflow);
+        await page.screenshot({ path: `${OUT}/ui_gta6.png`, fullPage: true });
+        await page.close();
+      } finally { s6.kill(); }
+    }
     if (errors.length) throw new Error(errors.join('\n'));
-    console.log('PASS: web UI (render, no overflow at 390px, game name + auto profile, grouped profile list, slider, key pick, capture, game/template/other buttons, title rule, auto native, ES/EN switch, autostart, idle, ADS, pointer, export/import/delete profile, diagnostics, reconnect, no JS errors)');
+    console.log('PASS: web UI (GTA VI status + F7 + key reference, render, no overflow at 390px, game name + auto profile, grouped profile list, slider, key pick, capture, game/template/other buttons, title rule, auto native, ES/EN switch, autostart, idle, ADS, pointer, export/import/delete profile, diagnostics, reconnect, no JS errors)');
   } finally { await browser.close(); srv.kill(); }
 })().catch(e => { console.error('FAIL:', e.message); process.exit(1); });

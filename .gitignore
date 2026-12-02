@@ -13,6 +13,8 @@ data/BUILTIN_REPORT.txt
 # test artifacts
 tests/test_kbm
 tests/test_usbfs
+tests/test_gta6_sim
+tests/gta6_sim.log
 tests/host_server
 tests/config_test.json
 tests/host_config.ini

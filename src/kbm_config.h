@@ -68,6 +68,7 @@ typedef struct {
     int pointer_sens;     /* cursor speed in pointer mode (PS5 browser), 1..50 */
     int lang;             /* KBM_LANG_AUTO (follow the PS5 system language) / ES / EN */
     int notify_mode;      /* PS5 notification when switching on foot / vehicle */
+    int game_hooks;       /* GTA VI: 1:1 raw mouse aim (patches the camera code) + live vehicle detection */
     char default_profile[KBM_ID_LEN];   /* for games the database doesn't know */
     int n_titles;
     KbmTitleRule titles[KBM_MAX_TITLES];

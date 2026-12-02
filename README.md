@@ -23,6 +23,7 @@ Keyboard and mouse in any PS5 game, with no adapter and no PC. A payload for jai
   - On that page the mouse drives the cursor.
 - **PS5 menu profile:** with no game open, WASD/arrows and mouse movement move the selection, Enter/F/E/left click select, Esc/right click go back and Space opens Options.
 - **On foot, car, bike and aircraft:** a profile can use different keys in each mode (GTA V and GTA Trilogy: W walks, accelerates in a car, pedals on a bike or opens the throttle in a plane, like on PC). F gets in or out; B cycles the modes by hand.
+- **GTA VI (v01.002.001): 1:1 mouse aim and automatic vehicle controls.** The mouse turns the game's camera directly (no stick dead zone or acceleration) and the controls switch by themselves when you get in or out of a vehicle. Based on soldsawn's [ps5-gta6-rawaim](https://github.com/soldsawn/ps5-gta6-rawaim); it writes a small hook into the running game, after checking the memory is free. Can be turned off under General.
 - **Wired Xbox controllers too:** Xbox One / Series / Elite and Xbox 360 pads over USB drive the same virtual DualSense, alone or together with the keyboard and mouse.
 - **Your own profiles:** export any profile as JSON, edit it and import it back from the settings page, or share it. No rebuilding: see [`docs/custom-profiles.md`](docs/custom-profiles.md).
 - **English or Spanish:** the settings page and notifications follow your PS5's language. You can set it by hand under General.
@@ -33,6 +34,7 @@ Keyboard and mouse in any PS5 game, with no adapter and no PC. A payload for jai
 | Key | What it does |
 |---|---|
 | Windows | PS button |
+| F7 | GTA VI: stick mode for minigames (mouse = right stick, WASD = left stick) |
 | F8 | Start the controller by hand (if you turned off automatic start); once it's active, reconnect the keyboard and mouse |
 | F9 | Mouse as cursor / as camera |
 | F10 | In game: measure the game's right-stick dead zone (diagnostics ELF: keyboard/mouse release test) |
@@ -152,6 +154,7 @@ Profiles from other players are welcome (issues or pull requests), ideally with 
 | Custom profiles: export / import / delete (v0.12) | PC tests (engine, real HTTP server, page in Chromium). Saving to `/data/ps5-kbm/profiles/` not tested on console |
 | Wired Xbox controllers (v0.14) | PC tests of detection, Xbox 360 parsing and merging; the Xbox One handshake/mapping is Ghostcontrol's (confirmed by them on PS5). **Not tested on console with the bridge** |
 | Bike and aircraft modes (v0.12) | PC tests. GTA V aircraft fire button and bike brake are uncertain in the sources (notes in `data/profiles/gta5.json`) |
+| GTA VI 1:1 aim and vehicle detection (v0.16) | Hook, cave and vehicle flag tested on GTA VI 01.002.001 by soldsawn in his fork. Our version (collision checks, closed-game guard, vehicle classes) tested on PC against a simulated game process. **Not tested on console by us yet** |
 | Automatic start with etaHEN | Not tested |
 
 **Security:** the page on port 8099 has no password. Anyone on your local network can change settings or stop the bridge. Fine for a home network, not for a public one.

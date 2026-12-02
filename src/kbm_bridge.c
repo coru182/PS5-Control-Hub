@@ -22,6 +22,7 @@
 #include "kbm_usbfs.h"
 #include "hid_boot.h"
 #include "kbm_pad.h"
+#include "kbm_gta6.h"
 #include "controller_xbox.h"   /* Ghostcontrol: GIP handshake + Xbox One input parsing */
 
 #include <arpa/inet.h>
@@ -48,7 +49,7 @@
 #ifndef KBM_DIAG_ONLY
 #define KBM_DIAG_ONLY 0
 #endif
-#define KBM_VERSION "0.15.1"
+#define KBM_VERSION "0.16"
 
 extern void ghostpad_status_log(const char *fmt, ...);
 #define KLOG(...) ghostpad_status_log("[KBM] " __VA_ARGS__)
@@ -165,6 +166,10 @@ static uint32_t g_pad_reports = 0;
 static kbm_inject_cb g_inject;
 static kbm_notify_cb g_notify;
 static volatile int g_injection_enabled = 0;
+/* GTA VI raw aim: the inject thread decides, the USB threads feed mouse deltas */
+static volatile int g_raw_active = 0, g_raw_l2 = 0, g_raw_sens = 8, g_raw_yratio = 100, g_raw_ads = 100, g_raw_invy = 0;
+static volatile uint32_t g_gta6_class = 0;     /* vehicle class the player sits in (0 = none) */
+#define KBM_GTA6_LEARNED "/data/ps5-kbm/gta6_vehicles.txt"
 static volatile int g_activation_requested = 0;
 static volatile int g_stop_requested = 0;
 static volatile int g_running = 0;
@@ -306,6 +311,16 @@ static void capture_cancel(void *u) { (void)u; kbm_capture_cancel(&g_engine); }
 /* Pointer mode: mouse drives the PS5 browser cursor. lock held. */
 static volatile int g_pointer_notify = -1;   /* -1 none, 0 off, 1 on: shown by the watcher */
 static volatile int g_open_settings_req = 0;  /* F11: the watcher opens the settings page */
+static volatile int g_stick_notify = -1;     /* GTA VI F7: -1 none, 0 off, 1 on */
+static int g_stick_mode = 0;                 /* lock held */
+static void set_stick_locked(int on, const char *why) {
+    if (g_stick_mode == on) return;
+    g_stick_mode = on;
+    g_rt.stick_mode = on;
+    kbm_reset_motion(&g_engine);
+    g_stick_notify = on;
+    KLOG("stick mode %s (%s)\n", on ? "ON" : "off", why);
+}
 static void set_pointer_locked(int on, const char *why) {
     if (g_engine.pointer_mode == on) return;
     g_engine.pointer_mode = on;
@@ -318,6 +333,7 @@ static const char *layer_name(int l) {
     return l == KBM_LAYER_VEHICLE ? "car" : l == KBM_LAYER_BIKE ? "bike" : l == KBM_LAYER_AIR ? "aircraft" : "on foot";
 }
 static void api_set_pointer(void *u, int on) { (void)u; set_pointer_locked(on, "web UI"); }
+static void api_set_stick(void *u, int on) { (void)u; set_stick_locked(on, "web UI"); }
 static void api_set_layer(void *u, int layer) {   /* lock held */
     (void)u;
     kbm_set_layer(&g_engine, layer);
@@ -398,6 +414,47 @@ static int api_set_autostart(void *u, int on, char *msg, size_t n) {
     return rc;
 }
 
+/* ---------------------------------------------------------------- GTA VI */
+/* The game tells on foot / in a vehicle (read only, see kbm_gta6.c); the layer follows.
+ * Paused / map (camera hook idle) and F7 stick mode use the on-foot layer: WASD = left stick.
+ * In a vehicle: the mode learned for that vehicle class, else car. The vehicle-mode key
+ * (B in GTA VI) still picks bike / aircraft, and that choice is remembered per class. lock held. */
+static void gta6_auto_layer_locked(int is_gta6, const Gta6Info *gi) {
+    static int prev_in = -1, prev_forced = 0, veh_layer = KBM_LAYER_VEHICLE;
+    static uint32_t prev_cls = 0;
+    int use = is_gta6 && !g_overlay && gi->in_vehicle >= 0 && g_engine.map.has_layers;
+    g_rt.gta6_vehicle = is_gta6 ? gi->in_vehicle : -1;
+    g_rt.gta6_class = gi->vehicle_class;
+    snprintf(g_rt.gta6, sizeof(g_rt.gta6), "%s", gta6_state_name(gi->state));
+    g_gta6_class = gi->in_vehicle == 1 ? gi->vehicle_class : 0;
+    if (!use) {
+        g_engine.auto_layer = 0;
+        prev_in = -1;
+        return;
+    }
+    g_engine.auto_layer = 1;
+    int forced = gi->in_menu == 1 || g_stick_mode;
+    int want = KBM_LAYER_FOOT;
+    if (!forced && gi->in_vehicle == 1) {
+        if (prev_in != 1 || gi->vehicle_class != prev_cls) {
+            int l = gi->learned_layer;
+            veh_layer = (l >= KBM_LAYER_VEHICLE && (g_engine.map.layers & KBM_LAYER_BIT(l))) ? l : KBM_LAYER_VEHICLE;
+        } else if (!prev_forced && g_engine.layer != KBM_LAYER_FOOT) {
+            veh_layer = g_engine.layer;   /* the player picked another mode with the key */
+        }
+        want = veh_layer;
+    }
+    if (g_engine.layer != want) {
+        kbm_set_layer(&g_engine, want);
+        g_rt.layer = g_engine.layer;
+        KLOG("AUTO-LAYER -> %s%s\n", layer_name(g_engine.layer),
+             gi->in_menu == 1 ? " (paused / map)" : g_stick_mode ? " (F7 stick mode)" : "");
+    }
+    prev_in = gi->in_vehicle;
+    prev_cls = gi->vehicle_class;
+    prev_forced = forced;
+}
+
 /* ---------------------------------------------------------------- injector */
 static void *inject_thread(void *unused) {
     (void)unused;
@@ -424,12 +481,29 @@ static void *inject_thread(void *unused) {
         uint64_t now = mono_ns(), evt;
         pthread_mutex_lock(&g_lock);
         kbm_frame(&g_engine, now, &f);
+        if (g_raw_active) { f.rx = 128; f.ry = 128; }   /* GTA VI raw aim turns the camera: no mouse stick */
         kbm_pad_merge(&f, &g_pad);               /* Xbox controller on top of keyboard/mouse */
         /* PS leaves the browser: hand the mouse back to the camera */
         if (g_engine.pointer_mode && (f.buttons & KBM_BTN_PS)) set_pointer_locked(0, "PS button");
         evt = g_pending_evt_ns;
         g_pending_evt_ns = 0;
+        int is_gta6 = !strcmp(g_rt.title, GTA6_TITLE_ID);
+        int hooks = g_cfg.game_hooks;
+        int want_raw = is_gta6 && !g_overlay && !g_engine.pointer_mode && !g_engine.map.mouse_dpad &&
+                       !g_engine.calib_active && !g_stick_mode && !(f.buttons & KBM_BTN_L1);  /* L1: weapon wheel */
+        int r_sens = g_engine.map.sens, r_yratio = g_engine.map.yratio, r_ads = g_engine.map.ads_pct, r_invy = g_engine.map.invert_y;
         pthread_mutex_unlock(&g_lock);
+
+        gta6_poll(now, is_gta6, hooks);
+        int raw_on = gta6_set_wanted(want_raw);
+        Gta6Info gi;
+        gta6_info(&gi);
+        pthread_mutex_lock(&g_lock);
+        gta6_auto_layer_locked(is_gta6, &gi);
+        pthread_mutex_unlock(&g_lock);
+        g_raw_sens = r_sens; g_raw_yratio = r_yratio; g_raw_ads = r_ads; g_raw_invy = r_invy;
+        g_raw_l2 = (f.buttons & KBM_BTN_L2) != 0;
+        g_raw_active = raw_on;
         memset(&pad, 0, sizeof(pad));
         pad.buttons = f.buttons;
         pad.leftStick.x = f.lx;  pad.leftStick.y = f.ly;
@@ -582,7 +656,7 @@ static int reclaim_ifaces(int fd, const HidBootLayout *l, const char *path) {
 typedef struct {
     int owner;               /* worker index */
     unsigned mouse_logged, kb_logged;
-    int f8_was, f9_was, f10_was, f11_was, f12_was;
+    int f7_was, f8_was, f9_was, f10_was, f11_was, f12_was;
 } KbmSinkCtx;
 
 static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uint64_t t_ns) {
@@ -596,6 +670,10 @@ static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uin
     if (g_engine.layer != layer_before) {
         g_rt.layer = g_engine.layer;
         KLOG("MODE -> %s (mode key%s)\n", layer_name(g_engine.layer), g_engine.pointer_mode ? ", pointer mode on" : "");
+        if (g_engine.auto_layer && g_gta6_class && g_engine.layer != KBM_LAYER_FOOT) {
+            gta6_learn_layer(g_gta6_class, g_engine.layer);
+            KLOG("GTA VI: vehicle class %08x -> %s (remembered)\n", (unsigned)g_gta6_class, layer_name(g_engine.layer));
+        }
     }
     if (g_engine.ps_presses != g_ps_seen) {          /* PS key: game <-> PS5 menu (only if focus can't be read) */
         g_ps_seen = g_engine.ps_presses;
@@ -620,6 +698,8 @@ static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uin
     }
     pthread_mutex_unlock(&g_lock);
     if (!ok) return -1;
+    if (kind != KBM_KIND_KEYBOARD && g_raw_active && len >= 3)   /* owning mouse only (ok) */
+        gta6_feed((int8_t)buf[1], (int8_t)buf[2], g_raw_sens, g_raw_yratio, g_raw_ads, g_raw_invy, g_raw_l2);
     g_last_input_ns = t_ns;
     if (captured >= 0) {
         const char *nm = kbm_key_name((uint8_t)captured);
@@ -629,9 +709,10 @@ static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uin
     if (kind == KBM_KIND_KEYBOARD) {
         ++g_win_kb;
         ++g_kb_since_take;
-        int slots = 0, f8 = 0, f9 = 0, f10 = 0, f11 = 0, f12 = 0;
+        int slots = 0, f7 = 0, f8 = 0, f9 = 0, f10 = 0, f11 = 0, f12 = 0;
         for (int j = 2; j < 8; ++j) {
             if (buf[j]) ++slots;
+            if (buf[j] == KBM_KEY_F7) f7 = 1;
             if (buf[j] == KBM_KEY_F8) f8 = 1;
             if (buf[j] == KBM_KEY_F9) f9 = 1;
             if (buf[j] == KBM_KEY_F10) f10 = 1;
@@ -675,11 +756,16 @@ static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uin
             set_pointer_locked(!g_engine.pointer_mode, "F9");
             pthread_mutex_unlock(&g_lock);
         }
+        if (f7 && !c->f7_was && !KBM_DIAG_ONLY) {   /* GTA VI: stick mode for minigames */
+            pthread_mutex_lock(&g_lock);
+            if (!strcmp(g_rt.title, GTA6_TITLE_ID) || g_stick_mode) set_stick_locked(!g_stick_mode, "F7");
+            pthread_mutex_unlock(&g_lock);
+        }
         if (f11 && !c->f11_was && !KBM_DIAG_ONLY) {
             g_open_settings_req = 1;
             KLOG("F11 pressed: opening settings page in the PS5 browser\n");
         }
-        c->f8_was = f8; c->f9_was = f9; c->f10_was = f10; c->f11_was = f11; c->f12_was = f12;
+        c->f7_was = f7; c->f8_was = f8; c->f9_was = f9; c->f10_was = f10; c->f11_was = f11; c->f12_was = f12;
     } else {
         ++g_win_mouse;
         ++g_mouse_since_take;
@@ -1313,6 +1399,7 @@ static void *watch_thread(void *unused) {
             apply_profile_locked(tid);
             if (tid[0]) {
                 set_pointer_locked(0, "game started");
+                set_stick_locked(0, "game started");
                 KLOG("title %s \"%s\": profile=%s (%s)%s\n", tid, g_rt.title_name[0] ? g_rt.title_name : "?",
                      g_rt.profile, g_rt.title_source, g_rt.native_suggested ? " [db: native KB+M on PS5]" : "");
             }
@@ -1386,6 +1473,35 @@ static void *watch_thread(void *unused) {
                                         "KBM: pointer mode (mouse = cursor). F9 or PS button to go back"));
             else NOTIFY("%s", kbm_tr("KBM: mouse = camara", "KBM: mouse = camera"));
         }
+        if (g_stick_notify >= 0) {
+            int on = g_stick_notify;
+            g_stick_notify = -1;
+            if (on) NOTIFY("%s", kbm_tr("KBM: modo stick (mouse = stick derecho, WASD = stick izquierdo) para minijuegos. F7 para volver",
+                                        "KBM: stick mode (mouse = right stick, WASD = left stick) for minigames. F7 to go back"));
+            else NOTIFY("%s", kbm_tr("KBM: punteria 1:1 del mouse de nuevo", "KBM: 1:1 mouse aim again"));
+        }
+        {   /* GTA VI extras: say once per game session what happened */
+            static int said_on, said_blocked, said_unsup;
+            char st[16];
+            pthread_mutex_lock(&g_lock);
+            snprintf(st, sizeof(st), "%s", g_rt.gta6);
+            pthread_mutex_unlock(&g_lock);
+            if (!st[0] || !strcmp(st, "off")) said_on = said_blocked = said_unsup = 0;
+            else if (!strcmp(st, "active") && !said_on) {
+                said_on = 1;
+                NOTIFY("%s", kbm_tr("KBM GTA VI: punteria 1:1 del mouse y deteccion de vehiculos activas. F7 = modo stick para minijuegos",
+                                    "KBM GTA VI: 1:1 mouse aim and vehicle detection on. F7 = stick mode for minigames"));
+            } else if (!strcmp(st, "blocked") && !said_blocked) {
+                said_blocked = 1;
+                NOTIFY("%s", kbm_tr("KBM GTA VI: otro parche usa esa memoria (VI-Patch \"No clothing\"?): punteria 1:1 apagada, deteccion de vehiculos activa",
+                                    "KBM GTA VI: another patch uses that memory (VI-Patch \"No clothing\"?): 1:1 aim off, vehicle detection on"));
+            } else if (!strcmp(st, "unsupported") && !said_unsup) {
+                said_unsup = 1;
+                NOTIFY("%s", kbm_tr("KBM GTA VI: version del juego no soportada (hace falta 01.002.001): camara normal con el mouse",
+                                    "KBM GTA VI: game version not supported (needs 01.002.001): normal mouse camera"));
+            }
+        }
+        gta6_save_learned_if_dirty(KBM_GTA6_LEARNED);
         if (dirty) save_config();
         if ((tick % 30) == 0) update_ip();
         if ((tick % 5) == 0) refresh_autostart();
@@ -1442,6 +1558,7 @@ int kbm_bridge_start(kbm_inject_cb inject, kbm_notify_cb notify) {
     }
     apply_profile_locked("");
     refresh_status_locked();
+    gta6_load_learned(KBM_GTA6_LEARNED);
     g_running = 1;
 
     g_api.cfg = &g_cfg; g_api.rt = &g_rt; g_api.user = NULL;
@@ -1449,6 +1566,7 @@ int kbm_bridge_start(kbm_inject_cb inject, kbm_notify_cb notify) {
     g_api.capture_start = capture_start; g_api.capture_cancel = capture_cancel; g_api.stop = api_stop;
     g_api.set_autostart = api_set_autostart;
     g_api.set_pointer = api_set_pointer;
+    g_api.set_stick = api_set_stick;
     g_api.set_layer = api_set_layer;
     g_api.profiles_dir = KBM_PROFILES_DIR;
     g_api.retake = api_retake;
@@ -1505,6 +1623,9 @@ void kbm_bridge_set_vda(int created) {
 }
 void kbm_bridge_shutdown(void) {
     g_injection_enabled = 0;
+    g_raw_active = 0;
+    gta6_shutdown();
+    gta6_save_learned_if_dirty(KBM_GTA6_LEARNED);
     g_stop_requested = 1;
     /* wait for the worker to tear down (and hand the receiver back) */
     for (int i = 0; i < 30; ++i) {

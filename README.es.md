@@ -23,6 +23,7 @@ Teclado y mouse en cualquier juego de PS5, sin adaptadores ni PC. Un payload par
   - En esa página, el mouse maneja el cursor.
 - **Perfil para el menú de la PS5:** sin juego abierto, WASD/flechas y mover el mouse mueven la selección, Enter/F/E/clic izquierdo seleccionan, Esc/clic derecho vuelven y Espacio abre Options.
 - **A pie, en auto, bici y avión:** un perfil puede usar teclas distintas en cada modo (GTA V y GTA Trilogy: W camina, acelera en el auto, pedalea en la bici o da potencia en el avión, como en PC). F sube o baja; B rota los modos a mano.
+- **GTA VI (v01.002.001): puntería 1:1 con el mouse y controles de vehículo automáticos.** El mouse gira la cámara del juego directo (sin zona muerta ni aceleración del stick) y los controles cambian solos al subir o bajar de un vehículo. Basado en [ps5-gta6-rawaim](https://github.com/soldsawn/ps5-gta6-rawaim) de soldsawn; escribe un pequeño gancho en el juego mientras corre, después de verificar que esa memoria esté libre. Se puede apagar en General.
 - **También mandos de Xbox por cable:** Xbox One / Series / Elite y Xbox 360 por USB manejan el mismo DualSense virtual, solos o junto con el teclado y el mouse.
 - **Perfiles propios:** exportá cualquier perfil en JSON, cambialo e importalo desde la página de ajustes, o compartilo. Sin recompilar: ver [`docs/custom-profiles.es.md`](docs/custom-profiles.es.md).
 - **En español o en inglés:** la página de ajustes y las notificaciones usan el idioma de tu PS5. Se puede fijar a mano en General.
@@ -33,6 +34,7 @@ Teclado y mouse en cualquier juego de PS5, sin adaptadores ni PC. Un payload par
 | Tecla | Qué hace |
 |---|---|
 | Windows | Botón PS |
+| F7 | GTA VI: modo stick para minijuegos (mouse = stick derecho, WASD = stick izquierdo) |
 | F8 | Activar el mando a mano (si desactivaste el arranque automático); con el mando ya activo, reconectar teclado y mouse |
 | F9 | Mouse como cursor / como cámara |
 | F10 | En el juego: medir la zona muerta del stick derecho del juego (en el ELF de diagnóstico: prueba de devolver el teclado y el mouse) |
@@ -152,6 +154,7 @@ Perfiles de otros jugadores son bienvenidos (issues o pull requests), mejor con 
 | Perfiles propios: exportar / importar / borrar (v0.12) | Pruebas en PC (motor, servidor HTTP real, página en Chromium). Guardar en `/data/ps5-kbm/profiles/` no se probó en consola |
 | Mandos de Xbox por cable (v0.14) | Pruebas en PC de la detección, el lector de Xbox 360 y la combinación; el arranque y el mapeo del Xbox One son de Ghostcontrol (confirmados por ellos en PS5). **No probado en consola con el bridge** |
 | Modos bici y avión (v0.12) | Pruebas en PC. En GTA V, el botón de disparo de los aviones y el freno de la bici no coinciden entre las fuentes (notas en `data/profiles/gta5.json`) |
+| Puntería 1:1 y detección de vehículos en GTA VI (v0.16) | Gancho, código y marca de vehículo probados en GTA VI 01.002.001 por soldsawn en su fork. Nuestra versión (controles de choque, protección de juego cerrado, clases de vehículo) probada en PC contra un proceso de juego simulado. **Todavía no la probamos en consola** |
 | Arranque automático con etaHEN | Sin probar |
 
 **Seguridad:** la página en el puerto 8099 no tiene contraseña. Cualquiera en tu red local puede cambiar ajustes o detener el bridge. Bien para una red de casa, no para una red pública.

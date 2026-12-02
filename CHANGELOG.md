@@ -2,6 +2,20 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## v0.16: GTA VI 1:1 mouse aim and automatic vehicle controls
+
+Brought over from soldsawn's [ps5-gta6-rawaim](https://github.com/soldsawn/ps5-gta6-rawaim) (a GPL fork of this bridge), with extra safety checks. Only for **GTA VI `PPSA38500` v01.002.001**; on another version nothing changes.
+
+- **1:1 mouse aim:** the mouse turns GTA VI's camera directly, in radians, instead of moving the virtual right stick. No stick dead zone, acceleration ramp or turn-speed cap, on foot, aiming and in vehicles. It works by a small hook in the game's camera code (`camLookAroundHelper::Update`) and a 184-byte code cave written while the game runs: soldsawn's reverse engineering. Sensitivity, Vertical and Aiming (ADS) still apply. In vehicles the camera holds where you look for 2.5 s, like GTA V on PC. It pauses itself in menus, the map, the weapon wheel (Tab) and pointer mode.
+- **The bridge knows when you get in or out of a vehicle** (it reads the game's camera flag; read only, works even with the aim hook off) and switches to the vehicle keys by itself. F still gets in and out; you no longer have to keep the mode in sync. Paused or on the map, WASD moves the left stick.
+- **Car, bike or aircraft, remembered per vehicle type:** the bridge reads which kind of vehicle you're in (its C++ class). The first time you're in a motorbike or plane, press **B** to pick the mode; next time it picks it by itself. Saved in `/data/ps5-kbm/gta6_vehicles.txt`.
+- **F7 stick mode** for minigames (hotwiring, pool, fishing, the pressure washer): mouse = right stick, WASD = left stick. F7 again goes back. F7 is now a reserved key.
+- **V = Focus mode (L3+R3)** in the GTA VI profile. Fishing: set Fishing controls to Option 2 in the game.
+- **Plays nice with other GTA VI patches:** before writing, the bridge checks that each spot is free (original code at the hook, all zeros in the cave and state memory). VI-Patch 1.9's "No clothing" uses the same cave space; if it's on, the 1:1 aim stays off and a notification says so, vehicle detection still works. If another patch overwrites the cave later, the bridge removes its hook. The GTA VI FPS unlocker / frame generation and the rest of VI-Patch use other addresses.
+- **Safer than the original port:** no writes once the game has closed (the process and its page tables are checked first), and on F12 the hook stays in place but inert (it then runs exactly the game's own instructions) instead of rewriting live code.
+- **Settings → General:** "GTA VI 01.002.001: 1:1 mouse aim" turns the hook off; vehicle detection stays. The status shows the GTA VI state and whether you're in a vehicle, and a new "Which key is each button" card lists the key for each on-screen button in the current mode, for any game.
+- **Not tested on console by us yet.** soldsawn tested the hook, cave and vehicle flag on GTA VI 01.002.001; the class learning, the collision checks and the closed-game guard are new and tested on PC against a simulated game process (`tests/test_gta6_sim.c`).
+
 ## v0.15.1: GTA VI
 
 - **Grand Theft Auto VI profile.** There's no PC version yet, so the keys follow GTA V on PC and the buttons follow GTA VI's **Default** control scheme on PS5 (as listed by three control guides that agree on foot, combat and driving). Same modes as GTA V: F gets in or out, B cycles on foot → car → bike → air. Cars, motorbikes and boats share the car keys (W/S triggers, Space handbrake, E horn, H lights, Shift/Ctrl lean on motorbikes). Uncertain: handbrake, horn, landing gear, bicycle buttons; helicopters aren't covered by the guides. Set the game's control scheme to Default, not Classic.

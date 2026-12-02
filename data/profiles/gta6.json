@@ -12,10 +12,10 @@
   "https://outputlag.com/guides/gta-6-controls/"
  ],
  "tips": {
-  "es": "En el juego: Ajustes → Controles → Esquema de control: Predeterminado (este perfil usa ese esquema, no el Clásico). Zona muerta de los sticks al mínimo, curva de respuesta Lineal o Estándar. Después apretá F10 adentro del juego para medir la zona muerta.",
-  "en": "In the game: Settings → Controls → Control Scheme: Default (this profile uses that scheme, not Classic). Stick dead zones at minimum, response curve Linear or Standard. Then press F10 in game to measure the dead zone."
+  "es": "En el juego: Ajustes → Controles → Esquema de control: Predeterminado (este perfil usa ese esquema, no el Clásico). Con GTA VI 01.002.001 el mouse gira la cámara 1:1 (sin zona muerta ni aceleración del stick) y el bridge sabe cuándo subís o bajás de un vehículo: los controles cambian solos. Dentro de una moto o aeronave apretá B una vez para elegir el modo; se acuerda para ese tipo de vehículo. Minijuegos (puentear autos, billar, pesca): F7 = modo stick (mouse = stick derecho, WASD = stick izquierdo), F7 otra vez para volver. Pesca: Controles de pesca en Opción 2. Si la versión del juego es otra, el mouse mueve el stick como siempre: zona muerta al mínimo y F10 para medirla.",
+  "en": "In the game: Settings → Controls → Control Scheme: Default (this profile uses that scheme, not Classic). With GTA VI 01.002.001 the mouse turns the camera 1:1 (no stick dead zone or acceleration) and the bridge knows when you get in or out of a vehicle: the controls switch by themselves. In a motorbike or aircraft press B once to pick the mode; it is remembered for that kind of vehicle. Minigames (hotwiring, pool, fishing): F7 = stick mode (mouse = right stick, WASD = left stick), F7 again to go back. Fishing: set Fishing controls to Option 2. On another game version the mouse drives the stick as before: dead zone at minimum and F10 to measure it."
  },
- "notes": "No PC version yet: keys follow GTA V on PC, buttons follow GTA VI's Default control scheme on PS5 as listed by gta6map.net, G2A and outputlag (they agree on foot, combat and driving). Modes like GTA V: F gets in/out (on foot ↔ car), B cycles on foot → car → bike → air. Cars, motorbikes and boats share the car layer; Shift/Ctrl lean on motorbikes; Shift is the landing gear in aircraft. Uncertain: handbrake (Cross per gta6map/G2A, outputlag says 'should be'), horn on L3 (outputlag only confirms the police siren there), landing gear L3, bicycle buttons (only gta6map lists them), helicopters (not covered). Reload isn't listed in the guides. Scope zoom uses the mouse wheel only while aiming (d-pad up/down).",
+ "notes": "No PC version yet: keys follow GTA V on PC, buttons follow GTA VI's Default control scheme on PS5 as listed by gta6map.net, G2A and outputlag (they agree on foot, combat and driving). Modes like GTA V: F gets in/out (on foot ↔ car), B cycles on foot → car → bike → air. Cars, motorbikes and boats share the car layer; Shift/Ctrl lean on motorbikes; Shift is the landing gear in aircraft. Uncertain: handbrake (Cross per gta6map/G2A, outputlag says 'should be'), horn on L3 (outputlag only confirms the police siren there), landing gear L3, bicycle buttons (only gta6map lists them), helicopters (not covered). Reload isn't listed in the guides. Scope zoom uses the mouse wheel only while aiming (d-pad up/down). GTA VI 01.002.001: raw mouse aim and the in-vehicle flag come from soldsawn's ps5-gta6-rawaim (camLookAroundHelper hook, g_camGameplayDirector+0xC1C); vehicle classes are learned from the vehicle's vtable.",
  "actions": [
   {
    "id": "run",
@@ -133,6 +133,16 @@
     "MOUSE3",
     ""
    ]
+  },
+  {
+   "id": "focus",
+   "label": "Modo foco / habilidad especial",
+   "ps5": "L3+R3",
+   "pc": [
+    "V",
+    ""
+   ],
+   "layer": "both"
   },
   {
    "id": "vehicle",

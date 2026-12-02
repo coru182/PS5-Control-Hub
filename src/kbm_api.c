@@ -82,6 +82,8 @@ static void rt_json(KbmJson *j, const KbmRuntime *r) {
     kbm_json_str(j, r->ip);
     kbm_json_fmt(j, ",\"sys_lang\":\"%s\",\"lang\":\"%s\"", r->sys_lang ? kbm_lang_code(r->sys_lang) : "", kbm_lang_code(r->lang));
     kbm_json_raw(j, ",\"pad\":"); kbm_json_str(j, r->pad);
+    kbm_json_fmt(j, ",\"stick_mode\":%d,\"gta6\":", r->stick_mode); kbm_json_str(j, r->gta6[0] ? r->gta6 : "off");
+    kbm_json_fmt(j, ",\"gta6_vehicle\":%d,\"gta6_class\":\"%08x\"", r->gta6_vehicle, r->gta6_class);
     kbm_json_fmt(j, ",\"capture\":{\"active\":%d,\"profile\":", r->capture_active);
     kbm_json_str(j, r->cap_profile);
     kbm_json_raw(j, ",\"action\":"); kbm_json_str(j, r->cap_action);
@@ -247,6 +249,7 @@ int kbm_api_command(KbmApi *api, const char *path, const KbmQuery *q, char *out,
         if (get_int(q, "native_switch", &v)) c->native_switch = v ? 1 : 0;
         if (get_int(q, "auto_native", &v)) c->auto_native = v ? 1 : 0;
         if (get_int(q, "notify_mode", &v)) c->notify_mode = v ? 1 : 0;
+        if (get_int(q, "game_hooks", &v)) c->game_hooks = v ? 1 : 0;
         const char *lg = kbm_query_get(q, "lang");
         if (lg) c->lang = !strcmp(lg, "es") ? KBM_LANG_ES : !strcmp(lg, "en") ? KBM_LANG_EN : KBM_LANG_AUTO;
         if (get_int(q, "idle_exit_min", &v)) c->idle_exit_min = v < 0 ? 0 : (v > 240 ? 240 : v);
@@ -267,6 +270,11 @@ int kbm_api_command(KbmApi *api, const char *path, const KbmQuery *q, char *out,
         int on = 0;
         get_int(q, "on", &on);
         if (api->set_pointer) api->set_pointer(api->user, on ? 1 : 0);
+        code = reply(out, n, 1, NULL, NULL, NULL);
+    } else if (!strcmp(path, "/api/stick")) {
+        int on = 0;
+        get_int(q, "on", &on);
+        if (api->set_stick) api->set_stick(api->user, on ? 1 : 0);
         code = reply(out, n, 1, NULL, NULL, NULL);
     } else if (!strcmp(path, "/api/export")) {
         const KbmProfile *p = kbm_config_profile(c, pid);

@@ -106,6 +106,12 @@ td.out{color:var(--dim);font-size:13px;white-space:nowrap}
     <div class="row" id="ptrRow" style="margin-top:10px"></div>
   </section>
 
+  <section id="refSec" style="display:none">
+    <h2 data-i18n="h_ref"></h2>
+    <p class="muted" style="margin-top:-4px" data-i18n="ref_note"></p>
+    <div class="stats" id="refGrid"></div>
+  </section>
+
   <section id="gameSec">
     <h2 data-i18n="h_game"></h2>
     <div id="game"></div>
@@ -163,6 +169,7 @@ td.out{color:var(--dim);font-size:13px;white-space:nowrap}
     <label class="check"><input type="checkbox" id="autonat"> <span data-i18n="opt_autonat"></span></label>
     <label class="check"><input type="checkbox" id="rel"> <span data-i18n="opt_rel"></span></label>
     <label class="check"><input type="checkbox" id="notmode"> <span data-i18n="opt_notmode"></span></label>
+    <label class="check"><input type="checkbox" id="hooks"> <span data-i18n="opt_hooks"></span></label>
     <div id="autostartRow">
     <label class="check"><input type="checkbox" id="autostart"> <span data-i18n="opt_autostart"></span></label>
     <p class="muted" id="autostartNote" style="margin:0 0 8px 26px"></p>
@@ -219,7 +226,7 @@ es: {
   h_status:"Estado", h_game:"Juego actual", h_profile:"Perfil", h_binds:"Asignación de teclas", h_general:"General", h_titles:"Juegos recordados",
   editing:"Perfil que estás editando (no cambia el del juego):",
   btn_default:"Usar como perfil por defecto (juegos que no reconozco)", btn_reset:"Restaurar teclas de fábrica",
-  binds_help:"Tocá <b>Capturar</b> y apretá la tecla o botón del mouse nuevo en el teclado conectado a la PS5. También podés elegirla de la lista. F8, F9, F10, F11 y F12 están reservadas.",
+  binds_help:"Tocá <b>Capturar</b> y apretá la tecla o botón del mouse nuevo en el teclado conectado a la PS5. También podés elegirla de la lista. F7, F8, F9, F10, F11 y F12 están reservadas.",
   th_action:"Acción", th_pad:"Mando", th_key1:"Tecla 1", th_key2:"Tecla 2",
   lang_label:"Idioma / Language:", lang_auto:"Automático (idioma de la PS5)",
   hz_label:"Frecuencia de inyección", hz_auto:"Auto (250 Hz, sirve para 30/60/120 fps)",
@@ -229,6 +236,12 @@ es: {
   opt_rel:"Al salir (F12), devolver el teclado/mouse a la PS5",
   opt_autostart:"Iniciar automáticamente al cargar etaHEN",
   opt_notmode:"Avisar con una notificación al pasar de a pie a vehículo (GTA)",
+  opt_hooks:"GTA VI 01.002.001: puntería 1:1 del mouse (escribe un pequeño parche en la cámara del juego mientras juegas). La detección de vehículos solo lee memoria y queda siempre activa",
+  k_gta6:"GTA VI", g6_off:"—", g6_waiting:"Buscando el juego…", g6_unsupported:"Versión no soportada (cámara normal)", g6_blocked:"Otro parche usa esa memoria: solo detección de vehículos",
+  g6_detect:"Detección de vehículos (puntería 1:1 apagada)", g6_attached:"Puntería 1:1 en pausa (menú, mapa o rueda de armas)", g6_active:"Puntería 1:1 activa",
+  g6_in:"en vehículo", g6_out:"a pie", v_stick:"Stick derecho (modo stick, F7)", stick_on:"Modo stick (minijuegos)", stick_off:"Volver a puntería 1:1",
+  h_ref:"Qué tecla es cada botón", ref_note:"Para los botones que muestra el juego en pantalla, en el modo actual.",
+  raw_note:"GTA VI con puntería 1:1: Sensibilidad, Vertical y Apuntando se aplican directo a la cámara; Suavizado, Zona muerta y Curva solo cuentan en modo stick (F7) o si la versión del juego es otra.",
   psens:"Velocidad del cursor y del mouse en el menú",
   ptr_help:"Modo puntero: el mouse mueve el cursor del navegador de la PS5 (clic izq. = ✕, clic der. = ○, rueda = scroll). Se activa solo al abrir esta página desde el ícono o con <b>F11</b> (también en medio de un juego) y se desactiva con el botón PS, al abrir un juego o con F9.",
   opt_openpage:"Al abrir el ícono \"PS5 KBM Bridge\", mostrar esta página en la PS5",
@@ -282,7 +295,7 @@ en: {
   h_status:"Status", h_game:"Current game", h_profile:"Profile", h_binds:"Key bindings", h_general:"General", h_titles:"Remembered games",
   editing:"Profile you are editing (doesn't change the game's profile):",
   btn_default:"Use as default profile (games I don't recognise)", btn_reset:"Restore factory keys",
-  binds_help:"Tap <b>Capture</b> and press the new key or mouse button on the keyboard connected to the PS5. You can also pick it from the list. F8, F9, F10, F11 and F12 are reserved.",
+  binds_help:"Tap <b>Capture</b> and press the new key or mouse button on the keyboard connected to the PS5. You can also pick it from the list. F7, F8, F9, F10, F11 and F12 are reserved.",
   th_action:"Action", th_pad:"Controller", th_key1:"Key 1", th_key2:"Key 2",
   lang_label:"Idioma / Language:", lang_auto:"Automatic (PS5 language)",
   hz_label:"Injection rate", hz_auto:"Auto (250 Hz, works for 30/60/120 fps)",
@@ -292,6 +305,12 @@ en: {
   opt_rel:"On exit (F12), hand the keyboard/mouse back to the PS5",
   opt_autostart:"Start automatically when etaHEN loads",
   opt_notmode:"Show a notification when switching between on foot and vehicle (GTA)",
+  opt_hooks:"GTA VI 01.002.001: 1:1 mouse aim (writes a small patch into the game's camera while you play). Vehicle detection only reads memory and is always on",
+  k_gta6:"GTA VI", g6_off:"—", g6_waiting:"Looking for the game…", g6_unsupported:"Version not supported (normal camera)", g6_blocked:"Another patch uses that memory: vehicle detection only",
+  g6_detect:"Vehicle detection (1:1 aim off)", g6_attached:"1:1 aim paused (menu, map or weapon wheel)", g6_active:"1:1 aim on",
+  g6_in:"in a vehicle", g6_out:"on foot", v_stick:"Right stick (stick mode, F7)", stick_on:"Stick mode (minigames)", stick_off:"Back to 1:1 aim",
+  h_ref:"Which key is each button", ref_note:"For the buttons the game shows on screen, in the current mode.",
+  raw_note:"GTA VI with 1:1 aim: Sensitivity, Vertical and Aiming apply straight to the camera; Smoothing, Dead zone and Curve only count in stick mode (F7) or on another game version.",
   psens:"Cursor and menu mouse speed",
   ptr_help:"Pointer mode: the mouse moves the PS5 browser cursor (left click = ✕, right click = ○, wheel = scroll). It turns on when you open this page from the icon or with <b>F11</b> (also in the middle of a game) and turns off with the PS button, when a game opens, or with F9.",
   opt_openpage:"When opening the \"PS5 KBM Bridge\" icon, show this page on the PS5",
@@ -423,16 +442,20 @@ function renderRuntime(){
     [t("k_inject"), r.hz + " Hz"],
     [t("k_lat"), lat],
     [t("k_reports"), r.kb_reports_5s + " / " + r.mouse_reports_5s],
-    [t("k_mouse"), r.pointer_mode ? t("v_cursor") : r.mouse_dpad ? t("v_dpad") : t("v_camera")],
+    [t("k_mouse"), r.pointer_mode ? t("v_cursor") : r.stick_mode ? t("v_stick") : r.mouse_dpad ? t("v_dpad") : t("v_camera")],
   ];
+  const g6 = r.gta6 || "off";
+  if (g6 !== "off") items.splice(3, 0, [t("k_gta6"), t("g6_" + g6) + (r.gta6_vehicle === 1 ? " · " + t("g6_in") : r.gta6_vehicle === 0 ? " · " + t("g6_out") : "")]);
   const MODES = {0: "v_foot", 1: "v_vehicle", 3: "v_bike", 4: "v_air"};
   if (r.has_layers) items.splice(3, 0, [t("k_mode"), t(MODES[r.layer] || "v_foot")]);
   setHTML($("stats"), items.map(([k,v]) => `<div class="stat"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join(""));
   /* Only rebuild interactive parts when they change: on the PS5 browser a node
    * replaced between press and release (or while a picker is open) loses the click. */
   if (setHTML($("ptrRow"), `<button class="small" id="ptrBtn">${esc(r.pointer_mode ? t("ptr_to_cam") : t("ptr_to_cur"))} (F9)</button>
-      <button class="small" id="retakeBtn" title="${esc(t("retake_help"))}">${esc(t("retake"))} (F8)</button>`)) {
+      <button class="small" id="retakeBtn" title="${esc(t("retake_help"))}">${esc(t("retake"))} (F8)</button>`
+      + (r.title === "PPSA38500" || r.stick_mode ? `<button class="small ${r.stick_mode ? "on" : ""}" id="stickBtn">${esc(r.stick_mode ? t("stick_off") : t("stick_on"))} (F7)</button>` : ""))) {
     $("ptrBtn").onclick = () => call("/api/pointer", {on: S.runtime.pointer_mode ? 0 : 1});
+    if ($("stickBtn")) $("stickBtn").onclick = () => call("/api/stick", {on: S.runtime.stick_mode ? 0 : 1});
     $("retakeBtn").onclick = () => call("/api/retake").then(j => { if (j && j.ok) toast(t("retake_ok")); });
   }
 
@@ -468,8 +491,33 @@ function renderRuntime(){
       g.querySelectorAll("[data-layer]").forEach(b => b.onclick = () => call("/api/layer", {l: b.dataset.layer}));
     }
   }
+  renderRef();
   const ug = $("btnUseGame");
   if (r.title) { ug.style.display = ""; ug.textContent = t("use_in") + (r.title_name || r.title); } else ug.style.display = "none";
+}
+
+/* On-screen button -> key, for the profile in use and the current mode (vehicle layers too). */
+function renderRef(){
+  const sec = $("refSec"), r = S.runtime;
+  const e = S.config.edit, p = e && e.id === r.profile ? e : null;   /* full detail only for the profile being shown */
+  const show = !!(r.title && p && p.actions && p.kind !== "menu" && r.title_source !== "native" && r.title_source !== "auto_native");
+  sec.style.display = show ? "" : "none";
+  if (!show) return;
+  const cur = r.layer || 0;
+  const ICONS = [["TRIANGLE","△"],["SQUARE","□"],["CROSS","✕"],["CIRCLE","○"],["L1","L1"],["R1","R1"],["L2","L2"],["R2","R2"],
+    ["L3","L3"],["R3","R3"],["L3+R3","L3+R3"],["TOUCHPAD","Touchpad"],["OPTIONS","Options"],
+    ["DPAD_UP","D-pad ↑"],["DPAD_DOWN","D-pad ↓"],["DPAD_LEFT","D-pad ←"],["DPAD_RIGHT","D-pad →"]];
+  const cards = ICONS.map(([tok, sym]) => {
+    const keys = [];
+    p.actions.forEach(a => {
+      const al = a.layer || 0, out = (a.out || "").split("+");
+      if (al !== 2 && al !== cur) return;
+      if (tok.includes("+") ? a.out !== tok : (!out.includes(tok) || a.out === "L3+R3")) return;
+      (a.keys || []).forEach(k => { if (k) { const n = kn(k); if (!keys.includes(n)) keys.push(n); } });
+    });
+    return keys.length ? `<div class="stat"><div class="k">${esc(sym)}</div><div class="v">${esc(keys.join(" / "))}</div></div>` : "";
+  }).join("");
+  setHTML($("refGrid"), cards);
 }
 
 function slider(id, label, min, max, step, val, unit){
@@ -503,7 +551,8 @@ function renderConfig(){
   const tips = L === "en" ? p.tips_en : p.tips;
   const feel = p.kind === "menu" ? "" : `<details class="note" style="margin:10px 0"${tips ? " open" : ""}><summary>${esc(t("feel_h"))}</summary>
       ${tips ? `<p><b>${esc(t("feel_game"))}</b>${esc(tips)}</p>` : ""}<p class="muted">${esc(t("feel_gen"))}</p></details>`;
-  $("params").innerHTML = feel +
+  const rawNote = p.id === "gta6" ? `<p class="muted">${esc(t("raw_note"))}</p>` : "";
+  $("params").innerHTML = feel + rawNote +
     slider("sens",t("s_sens"),1,50,1,p.sens) +
     slider("yratio",t("s_yratio"),25,400,5,p.yratio,"%") +
     slider("ads_pct",t("s_ads"),25,400,5,p.ads_pct,"%") +
@@ -560,7 +609,7 @@ function renderConfig(){
   $("idle").value = String([0,15,30,60].includes(c.idle_exit_min) ? c.idle_exit_min : 0);
   $("openpage").checked = !!c.open_settings_on_launch;
   $("psens").value = c.pointer_sens; $("psens_o").textContent = c.pointer_sens;
-  $("auto").checked = !!c.auto_activate; $("nat").checked = !!c.native_switch; $("autonat").checked = !!c.auto_native; $("notmode").checked = !!c.notify_mode; $("rel").checked = !!c.release_on_exit;
+  $("auto").checked = !!c.auto_activate; $("nat").checked = !!c.native_switch; $("autonat").checked = !!c.auto_native; $("notmode").checked = !!c.notify_mode; $("hooks").checked = !!c.game_hooks; $("rel").checked = !!c.release_on_exit;
   $("hzNote").textContent = t("hz_note", {hz: c.effective_hz});
 
   const T = c.titles;
@@ -582,7 +631,7 @@ async function refresh(force){
   const langChanged = L !== lastLang;
   if (langChanged) { lastLang = L; applyStatic(); }
   renderRuntime();
-  const cfg = L + JSON.stringify(S.config) + JSON.stringify(S.runtime.capture) + S.runtime.receiver + S.runtime.autostart_avail + S.runtime.autostart_on + S.runtime.pointer_mode;
+  const cfg = L + JSON.stringify(S.config) + JSON.stringify(S.runtime.capture) + S.runtime.receiver + S.runtime.autostart_avail + S.runtime.autostart_on + S.runtime.pointer_mode + S.runtime.stick_mode;
   const editing = busy || (document.activeElement && document.activeElement.tagName === "SELECT");
   if(force || langChanged || (cfg !== lastCfg && !editing)){ lastCfg = cfg; renderConfig(); }
   if(S.runtime.capture.result && S.runtime.capture.result !== window._lastCap){
@@ -656,6 +705,7 @@ $("auto").onchange = e => call("/api/global", {auto_activate: e.target.checked?1
 $("nat").onchange = e => call("/api/global", {native_switch: e.target.checked?1:0});
 $("autonat").onchange = e => call("/api/global", {auto_native: e.target.checked?1:0});
 $("notmode").onchange = e => call("/api/global", {notify_mode: e.target.checked?1:0});
+$("hooks").onchange = e => call("/api/global", {game_hooks: e.target.checked?1:0});
 $("rel").onchange = e => call("/api/global", {release_on_exit: e.target.checked?1:0});
 $("autostart").onchange = e => call("/api/autostart", {on: e.target.checked?1:0});
 $("idle").onchange = e => call("/api/global", {idle_exit_min: e.target.value});

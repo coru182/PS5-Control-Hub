@@ -9,6 +9,8 @@
 #include "../src/kbm_keys.h"
 #include "../src/hid_boot.h"
 #include "../src/kbm_pad.h"
+#include "../src/kbm_gta6.h"
+int gta6_test_learned(uint32_t vt);
 
 #define MS(x) ((uint64_t)(x) * 1000000ull)
 
@@ -372,6 +374,36 @@ static void test_vehicle_layers(void) {
         kb(&s, 0, A, 0); kbm_frame(&s, 6, &f); assert(f.buttons == KBM_BTN_SQUARE && f.lx == 128);     /* rudder left */
         kb(&s, 0, 0, 0);
         kb(&s, 0, F, 0); kb(&s, 0, 0, 0); assert(s.layer == KBM_LAYER_FOOT);
+        kb(&s, 0, 0x19, 0); kbm_frame(&s, 7, &f); assert(f.buttons == (KBM_BTN_L3 | KBM_BTN_R3));      /* V: focus mode */
+        kb(&s, 0, 0, 0);
+        /* the game drives the layer (kbm_gta6): F still presses Triangle but doesn't switch,
+         * B cycles car -> bike -> air -> car only inside a vehicle */
+        s.auto_layer = 1;
+        kb(&s, 0, F, 0); kbm_frame(&s, 8, &f); assert(f.buttons == KBM_BTN_TRIANGLE && s.layer == KBM_LAYER_FOOT);
+        kb(&s, 0, 0, 0);
+        kb(&s, 0, B, 0); kb(&s, 0, 0, 0); assert(s.layer == KBM_LAYER_FOOT);
+        kbm_set_layer(&s, KBM_LAYER_VEHICLE);
+        kb(&s, 0, B, 0); kb(&s, 0, 0, 0); assert(s.layer == KBM_LAYER_BIKE);
+        kb(&s, 0, B, 0); kb(&s, 0, 0, 0); assert(s.layer == KBM_LAYER_AIR);
+        kb(&s, 0, B, 0); kb(&s, 0, 0, 0); assert(s.layer == KBM_LAYER_VEHICLE);
+        kb(&s, 0, F, 0); kb(&s, 0, 0, 0); assert(s.layer == KBM_LAYER_VEHICLE);
+        s.auto_layer = 0;
+        assert(kbm_key_reserved(KBM_KEY_F7));
+        /* vehicle classes learned with B are saved and read back */
+        const char *lp = "gta6_vehicles_test.txt";
+        remove(lp);
+        gta6_learn_layer(0x0a2df1d8, KBM_LAYER_BIKE);
+        gta6_learn_layer(0x0a2e0000, KBM_LAYER_AIR);
+        gta6_learn_layer(0x0a2e0000, KBM_LAYER_VEHICLE);    /* changed its mind */
+        gta6_learn_layer(0x0a2e1000, KBM_LAYER_FOOT);       /* never stored */
+        gta6_save_learned_if_dirty(lp);
+        gta6_learn_layer(0x0a2df1d8, KBM_LAYER_AIR);        /* not saved: reload drops it */
+        gta6_load_learned(lp);
+        assert(gta6_test_learned(0x0a2df1d8) == KBM_LAYER_BIKE && gta6_test_learned(0x0a2e0000) == KBM_LAYER_VEHICLE);
+        assert(gta6_test_learned(0x0a2e1000) == -1 && gta6_test_learned(0x1234) == -1);
+        remove(lp);
+        Gta6Info gi; gta6_poll(0, 1, 1); gta6_info(&gi);
+        assert(gi.state == GTA6_ST_WAITING && gi.in_vehicle == -1 && !strcmp(gta6_state_name(GTA6_ST_BLOCKED), "blocked"));
     }
     /* GTA V: same idea, PC-style driving */
     {

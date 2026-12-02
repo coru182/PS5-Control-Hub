@@ -2,6 +2,20 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.16: puntería 1:1 con el mouse en GTA VI y controles de vehículo automáticos
+
+Traído de [ps5-gta6-rawaim](https://github.com/soldsawn/ps5-gta6-rawaim) de soldsawn (un fork GPL de este bridge), con controles de seguridad extra. Solo para **GTA VI `PPSA38500` v01.002.001**; con otra versión no cambia nada.
+
+- **Puntería 1:1:** el mouse gira la cámara de GTA VI directo, en radianes, en vez de mover el stick derecho virtual. Sin zona muerta, rampa de aceleración ni tope de velocidad del stick, a pie, apuntando y en vehículos. Funciona con un pequeño gancho en el código de cámara del juego (`camLookAroundHelper::Update`) y 184 bytes de código escritos mientras el juego corre: ingeniería inversa de soldsawn. Sensibilidad, Vertical y Apuntando (ADS) siguen valiendo. En vehículos la cámara se queda donde mirás 2,5 s, como GTA V en PC. Se pausa sola en menús, el mapa, la rueda de armas (Tab) y el modo puntero.
+- **El bridge sabe cuándo subís o bajás de un vehículo** (lee una marca de la cámara del juego; solo lectura, funciona aunque apagues la puntería 1:1) y cambia solo a las teclas de vehículo. F sigue subiendo y bajando; ya no hay que mantener el modo sincronizado. En pausa o en el mapa, WASD mueve el stick izquierdo.
+- **Auto, moto o aeronave, recordado por tipo de vehículo:** el bridge lee en qué clase de vehículo estás. La primera vez en una moto o avión apretá **B** para elegir el modo; la próxima lo elige solo. Se guarda en `/data/ps5-kbm/gta6_vehicles.txt`.
+- **F7 modo stick** para minijuegos (puentear autos, billar, pesca, la hidrolavadora): mouse = stick derecho, WASD = stick izquierdo. F7 otra vez vuelve. F7 pasa a ser tecla reservada.
+- **V = Modo foco (L3+R3)** en el perfil de GTA VI. Pesca: Controles de pesca en Opción 2 en el juego.
+- **Convive con otros parches de GTA VI:** antes de escribir, el bridge verifica que cada lugar esté libre (código original en el gancho, todo ceros en el espacio de código y en la memoria de estado). "No clothing" de VI-Patch 1.9 usa el mismo espacio; si está activo, la puntería 1:1 queda apagada y una notificación lo dice, la detección de vehículos sigue. Si otro parche pisa ese código después, el bridge saca su gancho. El desbloqueador de FPS / generación de cuadros de GTA VI y el resto de VI-Patch usan otras direcciones.
+- **Más seguro que el port original:** no escribe nada cuando el juego ya se cerró (verifica antes el proceso y su tabla de páginas), y con F12 el gancho queda puesto pero inerte (corre exactamente las instrucciones del juego) en vez de reescribir código en vivo.
+- **Ajustes → General:** "GTA VI 01.002.001: puntería 1:1" apaga el gancho; la detección de vehículos sigue. El estado muestra cómo está GTA VI y si estás en un vehículo, y una tarjeta nueva "Qué tecla es cada botón" muestra la tecla de cada botón en pantalla en el modo actual, para cualquier juego.
+- **Todavía no lo probamos en consola.** soldsawn probó el gancho, el código y la marca de vehículo en GTA VI 01.002.001; el aprendizaje por clase, los controles de choque y la protección de juego cerrado son nuevos y están probados en PC contra un proceso de juego simulado (`tests/test_gta6_sim.c`).
+
 ## v0.15.1: GTA VI
 
 - **Perfil de Grand Theft Auto VI.** Todavía no hay versión de PC, así que las teclas siguen a GTA V en PC y los botones siguen el esquema de control **Predeterminado** de GTA VI en PS5 (según tres guías de controles que coinciden a pie, en combate y manejando). Mismos modos que GTA V: F sube o baja, B rota a pie → auto → bici → aire. Autos, motos y lanchas comparten las teclas del auto (W/S gatillos, Espacio freno de mano, E bocina, H luces, Shift/Ctrl inclinarse en moto). Dudosos: freno de mano, bocina, tren de aterrizaje, botones de la bici; los helicópteros no aparecen en las guías. Poné el esquema de control del juego en Predeterminado, no Clásico.

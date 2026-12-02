@@ -19,7 +19,7 @@ y un teclado y mouse USB (un receptor inalámbrico con los dos, o dos dispositiv
    o http://IP-DE-LA-PS5:8099 desde el celular o la PC.
 4. Arranque automático (solo etaHEN): copiá etaHEN/payloads/* a /data/etaHEN/payloads/.
 
-Teclas reservadas: Windows = botón PS · F8 activar a mano · F9 mouse cursor/cámara ·
+Teclas reservadas: Windows = botón PS · F7 modo stick (GTA VI) · F8 activar a mano · F9 mouse cursor/cámara ·
 F10 medir zona muerta · F11 ajustes · F12 detener.
 Perfiles propios: en la página de ajustes, "Compartir e importar perfiles".
 
@@ -39,7 +39,7 @@ and a USB keyboard and mouse (one wireless receiver for both, or two USB devices
    or http://PS5-IP:8099 from your phone or PC.
 4. Automatic start (etaHEN only): copy etaHEN/payloads/* to /data/etaHEN/payloads/.
 
-Reserved keys: Windows = PS button · F8 start by hand · F9 mouse cursor/camera ·
+Reserved keys: Windows = PS button · F7 stick mode (GTA VI) · F8 start by hand · F9 mouse cursor/camera ·
 F10 measure dead zone · F11 settings · F12 stop.
 Your own profiles: on the settings page, "Share and import profiles".
 

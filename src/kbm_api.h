@@ -49,6 +49,10 @@ typedef struct {
     int sys_lang;           /* PS5 system language: KBM_LANG_ES / EN, AUTO = unknown */
     int lang;               /* effective language (config, else system) */
     char pad[24];           /* Xbox controller in use ("Xbox One/Series", "Xbox 360"), "" = none */
+    int stick_mode;         /* GTA VI F7: raw aim paused, mouse = right stick, WASD = left stick */
+    char gta6[16];          /* GTA VI extras: off/waiting/unsupported/blocked/detect/attached/active */
+    int gta6_vehicle;       /* -1 unknown, 0 on foot, 1 in a vehicle */
+    uint32_t gta6_class;    /* vehicle class (vtable RVA), 0 = none */
 } KbmRuntime;
 
 typedef struct {
@@ -69,6 +73,7 @@ typedef struct {
     void (*retake)(void *user);                         /* drop and take keyboard/mouse again. lock NOT held */
     /* system part of the diagnostics report (firmware, devices, log tail). lock NOT held; returns length */
     int  (*diag_extra)(void *user, char *buf, size_t n);
+    void (*set_stick)(void *user, int on);               /* lock held: GTA VI stick / minigame mode (F7) */
 } KbmApi;
 
 /* Full state: {"runtime":{...},"config":{...},"keys":[...]}. Takes the lock.
