@@ -55,6 +55,8 @@ typedef struct {
     uint32_t gta6_class;    /* vehicle class (vtable RVA), 0 = none */
     int wheel;              /* 1 = a Logitech wheel is streaming (its name is in pad) */
     int wheel_lock;         /* rotation in use, degrees */
+    int wheel_ffb;          /* 1 = range and spring can be set (has a motor and took the commands) */
+    int wheel_max;          /* most rotation this wheel can do */
     int wheel_hw;           /* range the wheel itself was set to, 0 = not set */
     int wheel_angle;        /* live: degrees from centre (+ = right) */
     int wheel_gas, wheel_brake, wheel_clutch;   /* live: 0..100 */

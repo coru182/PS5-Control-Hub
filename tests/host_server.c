@@ -91,7 +91,10 @@ int main(int argc, char **argv) {
     snprintf(rt.gta6, sizeof(rt.gta6), "off"); rt.gta6_vehicle = -1;
     if (getenv("KBM_FAKE_WHEEL")) {  /* G29 in PS mode, turned 90 degrees right, half gas, 2nd gear */
         snprintf(rt.pad, sizeof(rt.pad), "Logitech G29 (PS mode)");
-        rt.wheel = 1; rt.wheel_lock = 720; rt.wheel_hw = 720; rt.wheel_angle = 90; rt.wheel_gas = 50; rt.wheel_gear = 2;
+        rt.wheel = 1; rt.wheel_ffb = 1; rt.wheel_max = 900; rt.wheel_lock = 720;
+        if (!strcmp(getenv("KBM_FAKE_WHEEL"), "hori")) {   /* no motor, 270 degrees */
+            snprintf(rt.pad, sizeof(rt.pad), "Hori Racing Wheel Apex"); rt.wheel_ffb = 0; rt.wheel_max = 270; rt.wheel_lock = 270;
+        } rt.wheel_hw = 720; rt.wheel_angle = 90; rt.wheel_gas = 50; rt.wheel_gear = 2;
     }
     if (getenv("KBM_FAKE_GTA6")) {   /* GTA VI in a car with 1:1 aim (run with title PPSA38500) */
         snprintf(rt.gta6, sizeof(rt.gta6), "active"); rt.gta6_vehicle = 1; rt.gta6_class = 0x0a2df1d8; rt.layer = 1;

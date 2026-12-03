@@ -85,6 +85,7 @@ static void rt_json(KbmJson *j, const KbmRuntime *r) {
     kbm_json_fmt(j, ",\"paused\":%d", r->paused);
     kbm_json_fmt(j, ",\"stick_mode\":%d,\"gta6\":", r->stick_mode); kbm_json_str(j, r->gta6[0] ? r->gta6 : "off");
     kbm_json_fmt(j, ",\"gta6_vehicle\":%d,\"gta6_class\":\"%08x\"", r->gta6_vehicle, r->gta6_class);
+    kbm_json_fmt(j, ",\"wheel_ffb\":%d,\"wheel_max\":%d", r->wheel_ffb, r->wheel_max);
     kbm_json_fmt(j, ",\"wheel\":%d,\"wheel_lock\":%d,\"wheel_hw\":%d,\"wheel_angle\":%d,\"wheel_gas\":%d,\"wheel_brake\":%d,\"wheel_clutch\":%d,\"wheel_gear\":%d",
                  r->wheel, r->wheel_lock, r->wheel_hw, r->wheel_angle, r->wheel_gas, r->wheel_brake, r->wheel_clutch, r->wheel_gear);
     kbm_json_fmt(j, ",\"capture\":{\"active\":%d,\"profile\":", r->capture_active);
@@ -255,9 +256,9 @@ int kbm_api_command(KbmApi *api, const char *path, const KbmQuery *q, char *out,
         if (get_int(q, "game_hooks", &v)) c->game_hooks = v ? 1 : 0;
         if (get_int(q, "wheel_ffb", &v)) c->wheel_ffb = v ? 1 : 0;
         if (get_int(q, "wheel_spring", &v)) c->wheel_spring = v < 0 ? 0 : v > 100 ? 100 : v;
-        if (get_int(q, "wheel_car", &v)) c->wheel_car = v < 40 ? 40 : v > 900 ? 900 : v;
-        if (get_int(q, "wheel_bike", &v)) c->wheel_bike = v < 40 ? 40 : v > 900 ? 900 : v;
-        if (get_int(q, "wheel_air", &v)) c->wheel_air = v < 40 ? 40 : v > 900 ? 900 : v;
+        if (get_int(q, "wheel_car", &v)) c->wheel_car = v < 40 ? 40 : v > 1080 ? 1080 : v;
+        if (get_int(q, "wheel_bike", &v)) c->wheel_bike = v < 40 ? 40 : v > 1080 ? 1080 : v;
+        if (get_int(q, "wheel_air", &v)) c->wheel_air = v < 40 ? 40 : v > 1080 ? 1080 : v;
         if (get_int(q, "wheel_adz", &v)) c->wheel_adz = v < 0 ? 0 : v > 50 ? 50 : v;
         if (get_int(q, "wheel_pedal_adz", &v)) c->wheel_pedal_adz = v < 0 ? 0 : v > 50 ? 50 : v;
         if (get_int(q, "wheel_reverse", &v)) c->wheel_reverse = v ? 1 : 0;

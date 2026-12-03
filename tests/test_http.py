@@ -143,7 +143,7 @@ try:
     assert c["wheel_ffb"] == 1 and c["wheel_spring"] == 40 and c["wheel_car"] == 720 and c["wheel_bike"] == 180 and c["wheel_adz"] == 25
     assert api("/api/global?wheel_car=2000&wheel_bike=10&wheel_adz=99&wheel_spring=70&wheel_ffb=0&wheel_reverse=0")[1]["ok"]
     c = api("/api/state")[1]["config"]
-    assert c["wheel_car"] == 900 and c["wheel_bike"] == 40 and c["wheel_adz"] == 50 and c["wheel_spring"] == 70 and c["wheel_ffb"] == 0 and c["wheel_reverse"] == 0
+    assert c["wheel_car"] == 1080 and c["wheel_bike"] == 40 and c["wheel_adz"] == 50 and c["wheel_spring"] == 70 and c["wheel_ffb"] == 0 and c["wheel_reverse"] == 0
     assert api("/api/global?wheel_car=720&wheel_bike=180&wheel_adz=25&wheel_spring=40&wheel_ffb=1&wheel_reverse=1")[1]["ok"]
     assert api("/api/state")[1]["runtime"]["wheel"] == 0
     assert api("/api/bind?profile=re2r&action=aim&slot=1&key=F9")[1]["ok"] is False

@@ -2,6 +2,15 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## v0.19: Thrustmaster T300 RS GT / T-GT and Hori Racing Wheel Apex
+
+- **Thrustmaster T300 RS (GT Edition) and T-GT II**, with the base switch on **PS4** (`044f:b66d`; the T-GT II's PC mode uses the same id): read with the same PlayStation wheel report as the G29, and the rotation per vehicle and the centering spring use Thrustmaster's own commands (open, gain, autocenter, range up to 1080°) from the Linux driver hid-tmff2.
+- **Hori Racing Wheel Apex**, switch on **PC**: it talks like an Xbox 360 controller; the bridge now treats it as a wheel (anti-deadzone, pedal tuning, per-vehicle rotation within its 270°). It has no motor, so the Steering wheel section hides the spring and says so.
+- **Wheels the bridge can't read yet record themselves:** a Thrustmaster wheel with another id (T-GT II in GT mode `b681`, the original T-GT, a T300 on PS3/PC) or a Hori wheel in its PS5/PS4 position gets a notification, the bridge logs its report descriptor and 30 s of its reports (turn the wheel, press the pedals and buttons), then hands it back to the PS5. One log is enough to add it.
+- Every wheel's report descriptor goes to the log when it connects, and any USB device the bridge doesn't use is logged once with its interface classes.
+- Rotation sliders go to 1080° (each wheel is capped at what it can do).
+- **Not tested on console yet.** T300 in PS4 mode: hid-tmff2 calls that mode "less tested"; the T-GT II working through the T300 path is from user reports. Hori: its PC position being Xbox 360 is from its manual and reviews.
+
 ## v0.18: mod menu keys, F6 pause for a real DualSense
 
 - **GTA VI mod keys** (in the GTA VI profile; rebindable like any other key):

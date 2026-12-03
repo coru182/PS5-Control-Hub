@@ -374,9 +374,9 @@ int kbm_config_parse(KbmConfig *c, const char *text) {
             else if (!strcmp(k, "game_hooks")) c->game_hooks = iv ? 1 : 0;
             else if (!strcmp(k, "wheel_ffb")) c->wheel_ffb = iv ? 1 : 0;
             else if (!strcmp(k, "wheel_spring")) c->wheel_spring = clampi(iv, 0, 100);
-            else if (!strcmp(k, "wheel_car")) c->wheel_car = clampi(iv, 40, 900);
-            else if (!strcmp(k, "wheel_bike")) c->wheel_bike = clampi(iv, 40, 900);
-            else if (!strcmp(k, "wheel_air")) c->wheel_air = clampi(iv, 40, 900);
+            else if (!strcmp(k, "wheel_car")) c->wheel_car = clampi(iv, 40, 1080);
+            else if (!strcmp(k, "wheel_bike")) c->wheel_bike = clampi(iv, 40, 1080);
+            else if (!strcmp(k, "wheel_air")) c->wheel_air = clampi(iv, 40, 1080);
             else if (!strcmp(k, "wheel_adz")) c->wheel_adz = clampi(iv, 0, 50);
             else if (!strcmp(k, "wheel_pedal_adz")) c->wheel_pedal_adz = clampi(iv, 0, 50);
             else if (!strcmp(k, "wheel_reverse")) c->wheel_reverse = iv ? 1 : 0;

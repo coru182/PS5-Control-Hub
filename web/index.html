@@ -109,15 +109,16 @@ td.out{color:var(--dim);font-size:13px;white-space:nowrap}
   <section id="wheelSec" style="display:none">
     <h2 data-i18n="h_wheel"></h2>
     <div class="stats" id="wheelLive"></div>
-    <label class="check"><input type="checkbox" id="wffb"> <span data-i18n="w_ffb"></span></label>
+    <p class="muted" id="wNoMotor" style="display:none"></p>
+    <label class="check" id="wffbRow"><input type="checkbox" id="wffb"> <span data-i18n="w_ffb"></span></label>
     <div class="slider"><label for="wspring" data-i18n="wspring"></label>
       <input type="range" id="wspring" min="0" max="100" step="5"><output id="wspring_o"></output></div>
     <div class="slider"><label for="wcar" data-i18n="wcar"></label>
-      <input type="range" id="wcar" min="90" max="900" step="10"><output id="wcar_o"></output></div>
+      <input type="range" id="wcar" min="90" max="1080" step="10"><output id="wcar_o"></output></div>
     <div class="slider"><label for="wbike" data-i18n="wbike"></label>
-      <input type="range" id="wbike" min="90" max="900" step="10"><output id="wbike_o"></output></div>
+      <input type="range" id="wbike" min="90" max="1080" step="10"><output id="wbike_o"></output></div>
     <div class="slider"><label for="wair" data-i18n="wair"></label>
-      <input type="range" id="wair" min="90" max="900" step="10"><output id="wair_o"></output></div>
+      <input type="range" id="wair" min="90" max="1080" step="10"><output id="wair_o"></output></div>
     <div class="slider"><label for="wadz" data-i18n="wadz"></label>
       <input type="range" id="wadz" min="0" max="50" step="1"><output id="wadz_o"></output></div>
     <div class="slider"><label for="wpadz" data-i18n="wpadz"></label>
@@ -265,6 +266,7 @@ es: {
   wspring:"Resorte de centrado", wcar:"Giro en autos (de tope a tope)", wbike:"Giro en motos y bicis", wair:"Giro en aviones y helicópteros",
   wadz:"Anti zona muerta de la dirección", wpadz:"Anti zona muerta de los pedales", w_rev:"Palanca H en R: el acelerador va marcha atrás",
   w_note:"Los juegos que no son GTA usan el giro de autos. Si al girar apenas el volante el auto ya dobla mucho, bajá la anti zona muerta; si hay que girar bastante antes de que doble, subila.",
+  w_nomotor:"Este volante no tiene motor (o no aceptó los comandos): gira {deg}° y se centra con resortes. Los giros por vehículo más grandes que eso usan el volante entero.",
   w_angle:"Volante", w_gas:"Acelerador", w_brake:"Freno", w_clutch:"Embrague", w_gear:"Marcha", ref_note:"Para los botones que muestra el juego en pantalla, en el modo actual.",
   raw_note:"GTA VI con puntería 1:1: Sensibilidad, Vertical y Apuntando se aplican directo a la cámara; Suavizado, Zona muerta y Curva solo cuentan en modo stick (F7) o si la versión del juego es otra.",
   psens:"Velocidad del cursor y del mouse en el menú",
@@ -339,6 +341,7 @@ en: {
   wspring:"Centering spring", wcar:"Rotation in cars (lock to lock)", wbike:"Rotation on motorbikes and bicycles", wair:"Rotation in planes and helicopters",
   wadz:"Steering anti-deadzone", wpadz:"Pedal anti-deadzone", w_rev:"H-shifter in R: the gas pedal reverses",
   w_note:"Games other than GTA use the car rotation. If a tiny turn of the wheel already steers a lot, lower the anti-deadzone; if you have to turn a fair bit before the car steers, raise it.",
+  w_nomotor:"This wheel has no motor (or didn't take the commands): it turns {deg}° and centres with springs. Vehicle rotations larger than that use the whole wheel.",
   w_angle:"Wheel", w_gas:"Gas", w_brake:"Brake", w_clutch:"Clutch", w_gear:"Gear", ref_note:"For the buttons the game shows on screen, in the current mode.",
   raw_note:"GTA VI with 1:1 aim: Sensitivity, Vertical and Aiming apply straight to the camera; Smoothing, Dead zone and Curve only count in stick mode (F7) or on another game version.",
   psens:"Cursor and menu mouse speed",
@@ -526,6 +529,10 @@ function renderRuntime(){
   renderRef();
   $("wheelSec").style.display = r.wheel ? "" : "none";
   if (r.wheel) {
+    $("wffbRow").style.display = r.wheel_ffb ? "" : "none";
+    $("wspring").parentElement.style.display = r.wheel_ffb ? "" : "none";
+    $("wNoMotor").style.display = r.wheel_ffb ? "none" : "";
+    $("wNoMotor").textContent = t("w_nomotor", {deg: r.wheel_max});
     const gear = r.wheel_gear === 7 ? "R" : r.wheel_gear ? String(r.wheel_gear) : "N";
     setHTML($("wheelLive"), [[r.pad, `${r.wheel_angle}° / ${Math.round(r.wheel_lock / 2)}°`], [t("w_gas"), r.wheel_gas + "%"],
       [t("w_brake"), r.wheel_brake + "%"], [t("w_clutch"), r.wheel_clutch + "%"], [t("w_gear"), gear]]

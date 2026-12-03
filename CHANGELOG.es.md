@@ -2,6 +2,15 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.19: Thrustmaster T300 RS GT / T-GT y Hori Racing Wheel Apex
+
+- **Thrustmaster T300 RS (GT Edition) y T-GT II**, con el selector de la base en **PS4** (`044f:b66d`; el modo PC del T-GT II usa el mismo id): se leen con el mismo reporte de volante PlayStation que el G29, y el giro por vehículo y el resorte de centrado usan los comandos propios de Thrustmaster (open, gain, autocenter, rango hasta 1080°) del driver de Linux hid-tmff2.
+- **Hori Racing Wheel Apex**, selector en **PC**: habla como un mando de Xbox 360; el bridge ahora lo trata como volante (anti zona muerta, ajuste de pedales, giro por vehículo dentro de sus 270°). No tiene motor, así que la sección Volante oculta el resorte y lo avisa.
+- **Los volantes que el bridge todavía no sabe leer se graban solos:** un Thrustmaster con otro id (T-GT II en modo GT `b681`, el T-GT original, un T300 en PS3/PC) o un Hori en posición PS5/PS4 recibe una notificación, el bridge guarda en el log su descriptor de reportes y 30 s de sus reportes (gira el volante, pisa los pedales y aprieta botones), y después se lo devuelve a la PS5. Con un log alcanza para agregarlo.
+- El descriptor de reportes de cada volante va al log al conectarlo, y cualquier dispositivo USB que el bridge no usa se registra una vez con sus clases de interfaz.
+- Los deslizadores de giro llegan a 1080° (cada volante queda limitado a lo que puede).
+- **Todavía no probado en consola.** T300 en modo PS4: hid-tmff2 dice que ese modo está "menos probado"; que el T-GT II ande por el camino del T300 sale de reportes de usuarios. Hori: que su posición PC sea Xbox 360 sale del manual y reseñas.
+
 ## v0.18: teclas para menús de mods, F6 pausa para un DualSense real
 
 - **Teclas de mods en GTA VI** (en el perfil de GTA VI; se pueden cambiar como cualquier tecla):

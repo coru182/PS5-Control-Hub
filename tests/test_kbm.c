@@ -741,14 +741,14 @@ static void test_xbox_pad(void) {
 
 static void test_logitech_wheel(void) {
     KbmWheelId id;
-    assert(kbm_wheel_identify(0x046d, 0xc260, 0, &id) && id.mode == KBM_WHEEL_PS && !id.g923);
-    assert(kbm_wheel_identify(0x046d, 0xc24f, 0, &id) && id.mode == KBM_WHEEL_NATIVE && !strcmp(kbm_wheel_name(&id), "Logitech G29"));
-    assert(kbm_wheel_identify(0x046d, 0xc267, 0, &id) && id.mode == KBM_WHEEL_G923_PS && id.g923);
-    assert(kbm_wheel_identify(0x046d, 0xc294, 0x1352, &id) && id.mode == KBM_WHEEL_COMPAT && !id.g923);   /* G29 */
-    assert(kbm_wheel_identify(0x046d, 0xc294, 0x3801, &id) && id.mode == KBM_WHEEL_COMPAT && id.g923);    /* G923 */
-    assert(!kbm_wheel_identify(0x046d, 0xc294, 0x0100, &id));         /* a real old Driving Force */
-    assert(!kbm_wheel_identify(0x046d, 0xc52b, 0, &id));              /* Logitech receiver */
-    assert(!kbm_wheel_identify(0x054c, 0xc260, 0, &id));
+    assert(kbm_wheel_identify(0x046d, 0xc260, 0, NULL, 0, &id) && id.mode == KBM_WHEEL_PS && !id.g923);
+    assert(kbm_wheel_identify(0x046d, 0xc24f, 0, NULL, 0, &id) && id.mode == KBM_WHEEL_NATIVE && !strcmp(kbm_wheel_name(&id), "Logitech G29"));
+    assert(kbm_wheel_identify(0x046d, 0xc267, 0, NULL, 0, &id) && id.mode == KBM_WHEEL_G923_PS && id.g923);
+    assert(kbm_wheel_identify(0x046d, 0xc294, 0x1352, NULL, 0, &id) && id.mode == KBM_WHEEL_COMPAT && !id.g923);   /* G29 */
+    assert(kbm_wheel_identify(0x046d, 0xc294, 0x3801, NULL, 0, &id) && id.mode == KBM_WHEEL_COMPAT && id.g923);    /* G923 */
+    assert(!kbm_wheel_identify(0x046d, 0xc294, 0x0100, NULL, 0, &id));         /* a real old Driving Force */
+    assert(!kbm_wheel_identify(0x046d, 0xc52b, 0, NULL, 0, &id));              /* Logitech receiver */
+    assert(!kbm_wheel_identify(0x054c, 0xc260, 0, NULL, 0, &id));
     /* configuration: one HID interface, IN 0x81 + OUT 0x01 */
     const uint8_t cfg[] = {9,2,41,0,1,1,0,0x80,0x32, 9,4,0,0,2,3,0,0,0, 9,0x21,0x11,0x01,0,1,0x22,0xa0,0,
                            7,5,0x81,3,64,0,1, 7,5,0x01,3,64,0,1};
@@ -798,6 +798,35 @@ static void test_logitech_wheel(void) {
     assert(s.buttons == KBM_BTN_CROSS && s.lx == 128 && s.l2 == 0 && s.r2 == 0);
     assert(kbm_wheel_degrees(&c, KBM_LAYER_AIR) == 360 && kbm_wheel_degrees(&c, KBM_LAYER_FOOT) == 720);
 
+    /* Thrustmaster: T300 RS in PS4 position / T-GT II PC = PS4-style report, 0x60 commands; other b6xx are recorded */
+    assert(kbm_wheel_identify(0x044f, 0xb66d, 0, NULL, 0, &id) && id.mode == KBM_WHEEL_PS && id.ffb == KBM_FFB_TM && id.max_deg == 1080);
+    assert(!strcmp(kbm_wheel_name(&id), "Thrustmaster T300/T-GT II"));
+    assert(kbm_wheel_identify(0x044f, 0xb681, 0, NULL, 0, &id) && id.mode == KBM_WHEEL_CAPTURE && !strcmp(kbm_wheel_name(&id), "Thrustmaster T-GT II (GT)"));
+    assert(kbm_wheel_identify(0x044f, 0xb65d, 0, NULL, 0, &id) && id.mode == KBM_WHEEL_CAPTURE);
+    assert(!kbm_wheel_identify(0x044f, 0xb10a, 0, NULL, 0, &id));        /* a Thrustmaster joystick */
+    /* Hori Apex: PC position = Xbox 360 reports; known id or a wheel-ish name on an Xbox 360 interface */
+    assert(kbm_wheel_identify(0x0f0d, 0x00a4, 0, NULL, 0, &id) && id.mode == KBM_WHEEL_XINPUT && id.ffb == KBM_FFB_NONE && id.max_deg == 270);
+    assert(kbm_wheel_identify(0x0f0d, 0x0199, 0, "HORI Racing Wheel APEX", 1, &id) && id.mode == KBM_WHEEL_XINPUT);
+    assert(kbm_wheel_identify(0x0f0d, 0x0199, 0, "Racing Wheel Apex", 0, &id) && id.mode == KBM_WHEEL_CAPTURE);
+    assert(!kbm_wheel_identify(0x0f0d, 0x0092, 0, "HORI Fighting Commander", 1, &id));
+    assert(kbm_wheel_identify(0x046d, 0xc260, 0, NULL, 0, &id) && id.ffb == KBM_FFB_LOGI && id.brand == KBM_WBRAND_LOGI);
+    /* Xbox 360 report: wheel half right, gas floored, A + guide */
+    uint8_t xr[20] = {0x00, 0x14, 0x00, 0x14, 0x00, 0xff, 0x00, 0x40, 0, 0, 0, 0, 0, 0};
+    assert(kbm_wheel_guess_inverted(KBM_WHEEL_XINPUT, xr, 20) == 0);
+    assert(kbm_wheel_parse(KBM_WHEEL_XINPUT, xr, 20, 0, &w));
+    assert(w.buttons == (KBM_BTN_CROSS | KBM_BTN_PS) && w.gas == 65535 && w.brake == 0 && w.steer == 0xc000);
+    /* a 270-degree wheel: the 720 car rotation is capped, full lock = full stick */
+    memset(&r, 0, sizeof(r)); r.steer = 65535;
+    kbm_wheel_shape(&r, &c, KBM_LAYER_VEHICLE, 270, 1, &s); assert(s.lx == 255);
+    r.steer = 32768 + 8192;                  /* 33.75 degrees of 270: a quarter */
+    kbm_wheel_shape(&r, &c, KBM_LAYER_VEHICLE, 270, 1, &s); assert(s.lx > 128 + 50 && s.lx < 128 + 62);
+    uint8_t tm[KBM_TM_CMD_LEN], tm2[2][KBM_TM_CMD_LEN];
+    kbm_wheel_tm_open(tm, 1); assert(tm[0] == 0x60 && tm[1] == 0x01 && tm[2] == 0x05 && tm[3] == 0);
+    kbm_wheel_tm_range(tm, 900); assert(tm[1] == 0x08 && tm[2] == 0x11 && (tm[3] | tm[4] << 8) == 900 * 0x3c);
+    kbm_wheel_tm_range(tm, 5000); assert((tm[3] | tm[4] << 8) == 1080 * 0x3c);
+    kbm_wheel_tm_spring(tm2, 100); assert(tm2[0][2] == 0x04 && tm2[0][3] == 0x01 && tm2[1][2] == 0x03 && tm2[1][3] == 0xff && tm2[1][4] == 0xff);
+    kbm_wheel_tm_gain(tm, 100); assert(tm[1] == 0x02 && tm[2] == 0xff);
+
     /* commands (lg4ff) */
     uint8_t cmd[7], two[2][7]; int rid;
     kbm_wheel_cmd_range(cmd, 900); assert(cmd[0] == 0xf8 && cmd[1] == 0x81 && cmd[2] == 0x84 && cmd[3] == 0x03);
@@ -806,11 +835,11 @@ static void test_logitech_wheel(void) {
     assert(kbm_wheel_cmd_spring(two, 100) == 2 && two[0][0] == 0xfe && two[0][1] == 0x0d && two[1][0] == 0x14);
     assert(two[0][2] == two[0][3] && two[0][2] == 0x07 && two[0][4] == 0xff);    /* lg4ff at 0xffff: a = (0xc*0xaaaa+6*0x5555)>>1 */
     kbm_wheel_cmd_spring(two, 40); assert(two[0][2] == 0x03 && two[0][4] == 0x4c);
-    kbm_wheel_identify(0x046d, 0xc294, 0x1352, &id);
+    kbm_wheel_identify(0x046d, 0xc294, 0x1352, NULL, 0, &id);
     assert(kbm_wheel_cmd_native_switch(&id, two, &rid) == 2 && rid == 0 && two[0][1] == 0x0a && two[1][1] == 0x09 && two[1][2] == 0x05);
-    kbm_wheel_identify(0x046d, 0xc267, 0, &id);
+    kbm_wheel_identify(0x046d, 0xc267, 0, NULL, 0, &id);
     assert(kbm_wheel_cmd_native_switch(&id, two, &rid) == 1 && rid == 0x30 && two[0][2] == 0x07);
-    kbm_wheel_identify(0x046d, 0xc260, 0, &id);
+    kbm_wheel_identify(0x046d, 0xc260, 0, NULL, 0, &id);
     assert(kbm_wheel_cmd_native_switch(&id, two, &rid) == 0);
 }
 

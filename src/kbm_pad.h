@@ -22,7 +22,6 @@ typedef struct {
     int type;              /* KBM_PAD_* */
     int iface;
     int ep_in, ep_out;     /* -1 if absent */
-    int wheel, g923;       /* type == KBM_PAD_WHEEL: KBM_WHEEL_* mode, 1 = G923 */
 } KbmPadLayout;
 
 typedef struct {

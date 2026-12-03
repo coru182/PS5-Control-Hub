@@ -5,9 +5,34 @@
 
 #include <string.h>
 
-int kbm_wheel_identify(uint16_t vid, uint16_t pid, uint16_t bcd, KbmWheelId *out) {
-    KbmWheelId id = { KBM_WHEEL_NONE, 0 };
-    if (vid == KBM_LOGI_VID) {
+static int has_word(const char *s, const char *w) {
+    if (!s) return 0;
+    size_t n = strlen(w);
+    for (; *s; ++s) {
+        size_t k = 0;
+        while (k < n && s[k] && ((s[k] | 0x20) == (w[k] | 0x20))) ++k;
+        if (k == n) return 1;
+    }
+    return 0;
+}
+
+int kbm_wheel_identify(uint16_t vid, uint16_t pid, uint16_t bcd, const char *product, int xinput, KbmWheelId *out) {
+    KbmWheelId id;
+    memset(&id, 0, sizeof(id));
+    id.pid = pid;
+    if (vid == KBM_TM_VID) {
+        id.brand = KBM_WBRAND_TM;
+        id.max_deg = 1080;
+        if (pid == 0xb66d) { id.mode = KBM_WHEEL_PS; id.ffb = KBM_FFB_TM; }        /* T300 RS (PS4 position), T-GT II (PC) */
+        else if (pid >= 0xb600 && pid <= 0xb6ff) id.mode = KBM_WHEEL_CAPTURE;     /* T-GT II GT mode (b681), T-GT, PS3/PC position (b65d/b66e)... */
+        if (!id.mode) id.brand = 0;
+    } else if (vid == KBM_HORI_VID) {
+        int wheelish = has_word(product, "wheel") || has_word(product, "apex") || has_word(product, "racing");
+        if (pid == 0x00a4 || (xinput && wheelish)) { id.mode = KBM_WHEEL_XINPUT; id.brand = KBM_WBRAND_HORI; id.max_deg = 270; }
+        else if (wheelish) { id.mode = KBM_WHEEL_CAPTURE; id.brand = KBM_WBRAND_HORI; id.max_deg = 270; }
+    } else if (vid == KBM_LOGI_VID) {
+        id.brand = KBM_WBRAND_LOGI;
+        id.max_deg = 900;
         switch (pid) {
         case 0xc260: id.mode = KBM_WHEEL_PS; break;
         case 0xc24f: id.mode = KBM_WHEEL_NATIVE; break;
@@ -19,6 +44,8 @@ int kbm_wheel_identify(uint16_t vid, uint16_t pid, uint16_t bcd, KbmWheelId *out
             break;   /* an actual old Driving Force: not ours */
         default: break;
         }
+        if (id.mode == KBM_WHEEL_PS || id.mode == KBM_WHEEL_NATIVE) id.ffb = KBM_FFB_LOGI;
+        if (!id.mode) id.brand = 0;
     }
     if (out) *out = id;
     return id.mode != KBM_WHEEL_NONE;
@@ -26,6 +53,13 @@ int kbm_wheel_identify(uint16_t vid, uint16_t pid, uint16_t bcd, KbmWheelId *out
 
 const char *kbm_wheel_name(const KbmWheelId *id) {
     if (!id) return "";
+    if (id->brand == KBM_WBRAND_TM) {
+        if (id->mode == KBM_WHEEL_PS) return "Thrustmaster T300/T-GT II";
+        if (id->pid == 0xb681) return "Thrustmaster T-GT II (GT)";
+        if (id->pid == 0xb65d) return "Thrustmaster (PS3/PC pos.)";
+        return "Thrustmaster wheel";
+    }
+    if (id->brand == KBM_WBRAND_HORI) return id->mode == KBM_WHEEL_XINPUT ? "Hori Racing Wheel Apex" : "Hori wheel";
     switch (id->mode) {
     case KBM_WHEEL_PS: return "Logitech G29 (PS mode)";
     case KBM_WHEEL_NATIVE: return id->g923 ? "Logitech G923" : "Logitech G29";
@@ -69,6 +103,7 @@ static uint32_t hat_bits(int h) {
 static uint16_t pedal(uint32_t v16, int inverted) { return (uint16_t)(inverted ? 65535u - v16 : v16); }
 
 int kbm_wheel_guess_inverted(int mode, const uint8_t *b, size_t n) {
+    if (mode == KBM_WHEEL_XINPUT) return n >= 6 && b[4] > 0xc0 && b[5] > 0xc0;   /* triggers: 0 at rest */
     if (mode == KBM_WHEEL_PS) {
         if (n < 49 || b[0] != 0x01) return 1;
         unsigned g = b[45] | b[46] << 8, k = b[47] | b[48] << 8;
@@ -135,6 +170,27 @@ int kbm_wheel_parse(int mode, const uint8_t *b, size_t n, int inv, KbmWheelRaw *
         case 64: r.gear = 7; break; default: r.gear = 0; break;
         }
         r.dial = b[3] & 0x02 ? 1 : b[3] & 0x04 ? -1 : 0;
+    } else if (mode == KBM_WHEEL_XINPUT) {
+        /* Xbox 360 report: wheel = left stick X, gas = right trigger, brake = left trigger */
+        if (n < 14 || b[0] != 0x00 || b[1] < 0x0e) return 0;
+        if (b[2] & 0x01) r.buttons |= KBM_BTN_UP;
+        if (b[2] & 0x02) r.buttons |= KBM_BTN_DOWN;
+        if (b[2] & 0x04) r.buttons |= KBM_BTN_LEFT;
+        if (b[2] & 0x08) r.buttons |= KBM_BTN_RIGHT;
+        if (b[2] & 0x10) r.buttons |= KBM_BTN_OPTIONS;
+        if (b[2] & 0x20) r.buttons |= KBM_BTN_CREATE;
+        if (b[2] & 0x40) r.buttons |= KBM_BTN_L3;
+        if (b[2] & 0x80) r.buttons |= KBM_BTN_R3;
+        if (b[3] & 0x01) r.buttons |= KBM_BTN_L1;
+        if (b[3] & 0x02) r.buttons |= KBM_BTN_R1;
+        if (b[3] & 0x04) r.buttons |= KBM_BTN_PS;
+        if (b[3] & 0x10) r.buttons |= KBM_BTN_CROSS;
+        if (b[3] & 0x20) r.buttons |= KBM_BTN_CIRCLE;
+        if (b[3] & 0x40) r.buttons |= KBM_BTN_SQUARE;
+        if (b[3] & 0x80) r.buttons |= KBM_BTN_TRIANGLE;
+        r.brake = pedal(b[4] * 257u, inv);
+        r.gas = pedal(b[5] * 257u, inv);
+        r.steer = (uint16_t)((int)(int16_t)(b[6] | b[7] << 8) + 32768);
     } else {
         return 0;
     }
@@ -144,7 +200,7 @@ int kbm_wheel_parse(int mode, const uint8_t *b, size_t n, int inv, KbmWheelRaw *
 
 int kbm_wheel_degrees(const KbmWheelCfg *c, int layer) {
     int d = layer == KBM_LAYER_BIKE ? c->deg_bike : layer == KBM_LAYER_AIR ? c->deg_air : c->deg_car;
-    return d < 40 ? 40 : d > 900 ? 900 : d;
+    return d < 40 ? 40 : d > 1080 ? 1080 : d;
 }
 
 static uint8_t to_trigger(double v, double adz) {
@@ -168,8 +224,10 @@ void kbm_wheel_shape(const KbmWheelRaw *r, const KbmWheelCfg *c, int layer, int 
     if (adz < 0) adz = 0; else if (adz > 0.6) adz = 0.6;
     if (padz < 0) padz = 0; else if (padz > 0.6) padz = 0.6;
     /* soft lock: the wheel's own range spans the axis; the vehicle's rotation is full stick */
-    double phys = ((double)r->steer - 32768.0) / 32768.0 * (hw_deg > 0 ? hw_deg : 900) / 2.0;
-    double v = phys / (kbm_wheel_degrees(c, layer) / 2.0);
+    int span = hw_deg > 0 ? hw_deg : 900, lock = kbm_wheel_degrees(c, layer);
+    if (lock > span) lock = span;
+    double phys = ((double)r->steer - 32768.0) / 32768.0 * span / 2.0;
+    double v = phys / (lock / 2.0);
     double s = v < 0 ? -1.0 : 1.0, m = v < 0 ? -v : v;
     const double inner = 0.01;                    /* ~1 degree around centre: no jitter */
     if (m > 1.0) m = 1.0;
@@ -183,6 +241,26 @@ void kbm_wheel_shape(const KbmWheelRaw *r, const KbmWheelCfg *c, int layer, int 
     if (c->shifter_reverse && r->gear == 7) { uint8_t t = gas; gas = brake; brake = t; }
     if (gas > o->r2) o->r2 = gas;
     if (brake > o->l2) o->l2 = brake;
+}
+
+static void tm_cmd(uint8_t o[KBM_TM_CMD_LEN], uint8_t cmd, uint8_t code, int v16, int has_v) {
+    memset(o, 0, KBM_TM_CMD_LEN);
+    o[0] = 0x60; o[1] = cmd; o[2] = code;
+    if (has_v) { o[3] = (uint8_t)(v16 & 0xff); o[4] = (uint8_t)((v16 >> 8) & 0xff); }
+}
+void kbm_wheel_tm_open(uint8_t o[KBM_TM_CMD_LEN], int open) { tm_cmd(o, 0x01, open ? 0x05 : 0x00, 0, 0); }
+void kbm_wheel_tm_gain(uint8_t o[KBM_TM_CMD_LEN], int pct) {
+    if (pct < 0) pct = 0; else if (pct > 100) pct = 100;
+    tm_cmd(o, 0x02, (uint8_t)((pct * 0xffff / 100) >> 8), 0, 0);
+}
+void kbm_wheel_tm_range(uint8_t o[KBM_TM_CMD_LEN], int deg) {
+    if (deg < 40) deg = 40; else if (deg > 1080) deg = 1080;
+    tm_cmd(o, 0x08, 0x11, deg * 0x3c, 1);
+}
+void kbm_wheel_tm_spring(uint8_t o[2][KBM_TM_CMD_LEN], int pct) {
+    if (pct < 0) pct = 0; else if (pct > 100) pct = 100;
+    tm_cmd(o[0], 0x08, 0x04, 0x01, 1);
+    tm_cmd(o[1], 0x08, 0x03, pct * 0xffff / 100, 1);
 }
 
 void kbm_wheel_cmd_range(uint8_t o[7], int deg) {

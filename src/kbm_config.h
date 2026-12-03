@@ -72,7 +72,7 @@ typedef struct {
     /* Logitech G29 / G923 (kbm_wheel.c) */
     int wheel_ffb;        /* 1 = set the wheel's range per vehicle and its centering spring */
     int wheel_spring;     /* centering spring strength, % */
-    int wheel_car, wheel_bike, wheel_air;   /* lock-to-lock rotation, degrees */
+    int wheel_car, wheel_bike, wheel_air;   /* lock-to-lock rotation, degrees (capped by the wheel) */
     int wheel_adz;        /* steering anti-deadzone, % */
     int wheel_pedal_adz;  /* pedal anti-deadzone, % */
     int wheel_reverse;    /* H-shifter in R: gas pedal reverses */
