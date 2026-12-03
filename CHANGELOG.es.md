@@ -8,6 +8,7 @@
 - **Línea WHEEL** al lado de cada línea INJECT mientras hay un volante conectado (cada 5 s los primeros 2 minutos, después cada 60 s): reportes y reportes por segundo, reportes que no pudo leer, rango del volante en grados, máximo de acelerador / freno / embrague, botones pulsados, modo de vehículo y lo que recibió el DualSense virtual (rango del stick izquierdo X, máximo de L2 / R2; 128 = centro).
 - Los primeros 3 reportes del volante que no puede leer van al log en hex. Al conectarse se registran el intervalo de sondeo y el tamaño de paquete del endpoint IN del volante. Cuando GTA VI pasa de a pie a un vehículo y al revés se registra *steering + pedals on / off*. *Wheel gone* dice después de cuántos segundos y reportes.
 - Prueba en PC con el reporte real del T300 de ese tester: pedales, volante, stick izquierdo y gatillos.
+- **Probado en consola:** con esta versión el Thrustmaster T300 RS del tester (interruptor de la base en PS4, firmware 10.60) funciona en GTA VI: dirección y pedales. El README ahora presenta el soporte de volantes como básico y nombra el volante probado.
 
 ## v0.20: modo F12 sí/no y arranque en espera (para el paquete GTAVI 60 FPS Patch)
 

@@ -8,6 +8,7 @@
 - **WHEEL line** next to each INJECT line while a wheel is connected (every 5 s for the first 2 minutes, then every 60 s): reports and reports per second, reports it could not read, steering range in degrees, highest gas / brake / clutch, buttons pressed, vehicle mode, and what the virtual DualSense got (left stick X range, highest L2 / R2; 128 = centre).
 - The first 3 wheel reports it can't read go to the log in hex. The wheel's IN endpoint polling interval and packet size are logged when it connects. *Steering + pedals on / off* is logged when GTA VI switches between on foot and a vehicle. *Wheel gone* says after how many seconds and reports.
 - PC test with that tester's real T300 report: pedals, steering, left stick and triggers.
+- **Tested on console:** with this version the tester's Thrustmaster T300 RS (base switch on PS4, firmware 10.60) works in GTA VI: steering and pedals. The README now calls wheel support basic and names the tested wheel.
 
 ## v0.20: F12 on/off mode and standby start (for the GTAVI 60 FPS Patch bundle)
 
