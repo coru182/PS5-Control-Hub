@@ -50,7 +50,7 @@
 #ifndef KBM_DIAG_ONLY
 #define KBM_DIAG_ONLY 0
 #endif
-#define KBM_VERSION "0.20"
+#define KBM_VERSION "0.20.1"
 
 extern void ghostpad_status_log(const char *fmt, ...);
 #define KLOG(...) ghostpad_status_log("[KBM] " __VA_ARGS__)
@@ -176,6 +176,16 @@ static int wheel_captured(uint32_t key) {
 }   /* compat wheel that didn't switch: leave it alone until then */
 static int g_wheel_switch_tries = 0;
 static uint32_t g_pad_reports = 0;
+/* Wheel diagnostics (v0.20.1), one log window at a time: what the wheel sent, and what the virtual
+ * DualSense got while a wheel was connected. Printed as a WHEEL line next to INJECT. g_lock. */
+typedef struct {
+    uint32_t reports, dropped, frames;
+    int steer_min, steer_max;          /* degrees from centre */
+    int gas_max, brake_max, clutch_max;   /* % */
+    uint32_t buttons;                  /* every button seen in the window */
+    int lx_min, lx_max, l2_max, r2_max;   /* sent to the game */
+} KbmWheelDiag;
+static KbmWheelDiag g_wdiag;   /* min/max fields are valid once reports (steer) / frames (LX) > 0 */
 static kbm_inject_cb g_inject;
 static kbm_notify_cb g_notify;
 static volatile int g_injection_enabled = 0;
@@ -564,6 +574,13 @@ static void *inject_thread(void *unused) {
         kbm_frame(&g_engine, now, &f);
         if (g_raw_active) { f.rx = 128; f.ry = 128; }   /* GTA VI raw aim turns the camera: no mouse stick */
         kbm_pad_merge(&f, &g_pad);               /* Xbox controller on top of keyboard/mouse */
+        if (g_rt.wheel) {                        /* WHEEL line: what the game got while a wheel is connected */
+            if (!g_wdiag.frames) g_wdiag.lx_min = g_wdiag.lx_max = f.lx;
+            else { if (f.lx < g_wdiag.lx_min) g_wdiag.lx_min = f.lx; if (f.lx > g_wdiag.lx_max) g_wdiag.lx_max = f.lx; }
+            if (f.l2 > g_wdiag.l2_max) g_wdiag.l2_max = f.l2;
+            if (f.r2 > g_wdiag.r2_max) g_wdiag.r2_max = f.r2;
+            ++g_wdiag.frames;
+        }
         /* PS leaves the browser: hand the mouse back to the camera */
         if (g_engine.pointer_mode && (f.buttons & KBM_BTN_PS)) set_pointer_locked(0, "PS button");
         evt = g_pending_evt_ns;
@@ -604,10 +621,23 @@ static void *inject_thread(void *unused) {
             kbm_samples_take(&e2i, &n2, &b50, &b95, &b99, &bmx);
             pthread_mutex_lock(&g_lock);
             if (n2) { g_rt.e2i_p50_us = b50; g_rt.e2i_p95_us = b95; }
+            KbmWheelDiag wd = g_wdiag;
+            memset(&g_wdiag, 0, sizeof(g_wdiag));
+            int w_layers = g_engine.map.has_layers, w_layer = g_engine.layer;
             pthread_mutex_unlock(&g_lock);
             int long_window = (t1 - g_start_ns) > 120000000000ull;
             KLOG("INJECT %ds hz=%d frames=%u insert_us p50=%u p95=%u max=%u | usb_event->insert_us n=%u p50=%u p95=%u p99=%u max=%u | total=%llu\n",
                  long_window ? 60 : 5, hz, n1, a50, a95, amx, n2, b50, b95, b99, bmx, (unsigned long long)frames);
+            if (wd.reports || wd.dropped || wd.frames) {
+                /* steering / pedals the wheel sent vs what the virtual DualSense got (LX 128 = centre) */
+                unsigned secs = long_window ? 60u : 5u;
+                KLOG("WHEEL %us t=%llus reports=%u (%u/s) dropped=%u steer=%d..%d deg gas<=%d%% brake<=%d%% clutch<=%d%% buttons=0x%05x mode=%s"
+                     " | to game: LX %d..%d L2<=%d R2<=%d (%u frames)\n",
+                     secs, (unsigned long long)((t1 - g_start_ns) / 1000000000ull), wd.reports, wd.reports / secs, wd.dropped,
+                     wd.reports ? wd.steer_min : 0, wd.reports ? wd.steer_max : 0, wd.gas_max, wd.brake_max, wd.clutch_max,
+                     (unsigned)wd.buttons, w_layers ? layer_name(w_layer) : "no vehicle modes",
+                     wd.frames ? wd.lx_min : 128, wd.frames ? wd.lx_max : 128, wd.l2_max, wd.r2_max, wd.frames);
+            }
             next_stats = t1 + (long_window ? 60000000000ull : 5000000000ull);
         }
         next += period;
@@ -1336,8 +1366,9 @@ static void *wheel_thread(void *arg) {
     void *bufs[1] = { buf };
     uint32_t lens[1] = { 64 };
     int fd = -1, inited = 0, in_open = 0, out_open = 0, streaming = 0, inverted = -1, give_back = 0;
-    int sent_range = -1, sent_spring = -1, ffb_dead = 0, last_gear = -1, tm_opened = 0;
-    uint32_t logged = 0, reports = 0;
+    int sent_range = -1, sent_spring = -1, ffb_dead = 0, last_gear = -1, tm_opened = 0, last_axes = -1;
+    uint32_t logged = 0, reports = 0, dropped = 0;
+    uint64_t t_stream = 0;
     KLOG("wheel worker %d %s %04x:%04x %s\n", w->idx, w->path, w->vid, w->pid, name);
     fd = open(w->path, O_RDWR);
     if (fd < 0) { KLOG("wheel open %s errno=%d\n", w->path, errno); goto done; }
@@ -1355,7 +1386,8 @@ static void *wheel_thread(void *arg) {
         memset(&op, 0, sizeof(op)); op.ep_index = 1; op.ep_no = (uint8_t)L.ep_out; op.max_bufsize = 64; op.max_frames = 1;
         out_open = ioctl(fd, USB_FS_OPEN, &op) == 0;
     }
-    KLOG("wheel endpoints: in 0x%02x out 0x%02x (%s)\n", L.ep_in & 0xff, L.ep_out & 0xff, out_open ? "open" : "none");
+    KLOG("wheel endpoints: in 0x%02x (bInterval %d, %d B) out 0x%02x (%s)\n", L.ep_in & 0xff, L.in_interval, L.in_maxpkt,
+         L.ep_out & 0xff, out_open ? "open" : "none");
 
     /* "Driving Force" compat mode or G923 PS mode: switch to native; the wheel re-plugs with its native id.
      * The switch is undone by the wheel itself on its next USB reset / power cycle (lg4ff "revert mode"). */
@@ -1423,8 +1455,14 @@ static void *wheel_thread(void *arg) {
         pthread_mutex_lock(&g_lock);
         KbmWheelCfg wc = { g_cfg.wheel_car, g_cfg.wheel_bike, g_cfg.wheel_air, g_cfg.wheel_adz, g_cfg.wheel_pedal_adz, g_cfg.wheel_reverse };
         int ffb = g_cfg.wheel_ffb, spring = g_cfg.wheel_spring;
-        int layer = g_engine.layer, axes_on = !(g_engine.map.has_layers && g_engine.layer == KBM_LAYER_FOOT);
+        int layer = g_engine.layer, has_layers = g_engine.map.has_layers;
+        int axes_on = !(has_layers && g_engine.layer == KBM_LAYER_FOOT);
         pthread_mutex_unlock(&g_lock);
+        if (axes_on != last_axes) {   /* GTA on foot: steering and pedals rest, buttons still pass */
+            KLOG("wheel: steering + pedals %s (%s)\n", axes_on ? "on" : "off, buttons only",
+                 has_layers ? layer_name(layer) : "profile without vehicle modes");
+            last_axes = axes_on;
+        }
         int can_ffb = id.ffb != KBM_FFB_NONE && out_open && !ffb_dead && !KBM_DIAG_ONLY;
         if (can_ffb && id.ffb == KBM_FFB_TM && !tm_opened) {   /* T300: takes forces only once "opened" */
             uint8_t c[KBM_TM_CMD_LEN];
@@ -1451,7 +1489,8 @@ static void *wheel_thread(void *arg) {
         struct usb_fs_start st; memset(&st, 0, sizeof(st)); st.ep_index = 0;
         if (ioctl(fd, USB_FS_START, &st) != 0) {
             if (errno == EBUSY) { struct usb_fs_stop sp; memset(&sp, 0, sizeof(sp)); ioctl(fd, USB_FS_STOP, &sp); sleep_ns(5000000ull); continue; }
-            KLOG("wheel START errno=%d: wheel gone\n", errno);
+            KLOG("wheel START errno=%d: wheel gone after %llu s streaming (%u reports)\n", errno,
+                 t_stream ? (unsigned long long)((mono_ns() - t_stream) / 1000000000ull) : 0ull, (unsigned)reports);
             break;
         }
         int ok = 0, gone = 0;
@@ -1462,7 +1501,11 @@ static void *wheel_thread(void *arg) {
             if (errno != EBUSY) break;
             sleep_ns(500000ull);
         }
-        if (gone) { KLOG("wheel COMPLETE: wheel gone\n"); break; }
+        if (gone) {
+            KLOG("wheel COMPLETE: wheel gone after %llu s streaming (%u reports)\n",
+                 t_stream ? (unsigned long long)((mono_ns() - t_stream) / 1000000000ull) : 0ull, (unsigned)reports);
+            break;
+        }
         if (!ok) { struct usb_fs_stop sp; memset(&sp, 0, sizeof(sp)); ioctl(fd, USB_FS_STOP, &sp); continue; }
         if (eps[0].status != 0 || eps[0].aFrames == 0 || lens[0] == 0) continue;
         uint32_t len = lens[0] > 64 ? 64 : lens[0];
@@ -1472,7 +1515,11 @@ static void *wheel_thread(void *arg) {
             KLOG("wheel: pedals %s at rest\n", inverted ? "read max (inverted)" : "read 0");
         }
         KbmWheelRaw raw;
-        if (!kbm_wheel_parse(id.mode, buf, len, inverted, &raw)) continue;
+        if (!kbm_wheel_parse(id.mode, buf, len, inverted, &raw)) {   /* another report id or length */
+            if (++dropped <= 3) log_hex("wheel report not read", dropped, buf, len);
+            pthread_mutex_lock(&g_lock); ++g_wdiag.dropped; pthread_mutex_unlock(&g_lock);
+            continue;
+        }
         ++reports;
         KbmPadState ns;
         int hw = sent_range > 0 && !ffb_dead ? sent_range : id.max_deg;
@@ -1494,8 +1541,19 @@ static void *wheel_thread(void *arg) {
         g_rt.wheel_angle = (int)(((int)raw.steer - 32768) * (long)hw / 65536);
         g_rt.wheel_gas = raw.gas * 100 / 65535; g_rt.wheel_brake = raw.brake * 100 / 65535; g_rt.wheel_clutch = raw.clutch * 100 / 65535;
         g_rt.wheel_gear = raw.gear;
+        {   /* WHEEL line (the injector prints and resets it) */
+            int ang = g_rt.wheel_angle;
+            if (!g_wdiag.reports) g_wdiag.steer_min = g_wdiag.steer_max = ang;
+            else { if (ang < g_wdiag.steer_min) g_wdiag.steer_min = ang; if (ang > g_wdiag.steer_max) g_wdiag.steer_max = ang; }
+            ++g_wdiag.reports;
+            if (g_rt.wheel_gas > g_wdiag.gas_max) g_wdiag.gas_max = g_rt.wheel_gas;
+            if (g_rt.wheel_brake > g_wdiag.brake_max) g_wdiag.brake_max = g_rt.wheel_brake;
+            if (g_rt.wheel_clutch > g_wdiag.clutch_max) g_wdiag.clutch_max = g_rt.wheel_clutch;
+            g_wdiag.buttons |= raw.buttons;
+        }
         if (!streaming) {
             streaming = first = 1;
+            t_stream = now;
             snprintf(g_rt.pad, sizeof(g_rt.pad), "%s", name);
             refresh_status_locked();
         }

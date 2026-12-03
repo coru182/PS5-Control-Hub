@@ -1,4 +1,5 @@
-launcher/.deps/
+launcher/.deps
+launcher/runtime/libc.prx
 launcher/build/
 launcher/dist/
 launcher/ps5-kbm-bridge.elf

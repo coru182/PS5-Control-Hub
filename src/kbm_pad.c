@@ -5,6 +5,7 @@
 int kbm_pad_find(const uint8_t *d, size_t n, KbmPadLayout *out) {
     if (!out) return 0;
     out->type = KBM_PAD_NONE; out->iface = out->ep_in = out->ep_out = -1;
+    out->in_interval = -1; out->in_maxpkt = 0;
     if (!d || n < 9) return 0;
     int cur = KBM_PAD_NONE, iface = -1;
     for (size_t i = 0; i + 2 <= n;) {

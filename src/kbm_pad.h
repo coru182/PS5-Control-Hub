@@ -22,6 +22,8 @@ typedef struct {
     int type;              /* KBM_PAD_* */
     int iface;
     int ep_in, ep_out;     /* -1 if absent */
+    int in_interval;       /* IN endpoint bInterval (ms at full speed), -1 = unknown (logged for wheels) */
+    int in_maxpkt;         /* IN endpoint wMaxPacketSize, 0 = unknown */
 } KbmPadLayout;
 
 typedef struct {

@@ -841,6 +841,38 @@ static void test_logitech_wheel(void) {
     kbm_wheel_tm_range(tm, 5000); assert((tm[3] | tm[4] << 8) == 1080 * 0x3c);
     kbm_wheel_tm_spring(tm2, 100); assert(tm2[0][2] == 0x04 && tm2[0][3] == 0x01 && tm2[1][2] == 0x03 && tm2[1][3] == 0xff && tm2[1][4] == 0xff);
     kbm_wheel_tm_gain(tm, 100); assert(tm[1] == 0x02 && tm[2] == 0xff);
+    /* a real T300 RS (044f:b66d, PS4 position) report, from a tester's log (v0.19, FW 10.60): at rest,
+     * wheel 0x7fa7 at byte 43, the three pedals 0xffff (inverted). Then 45 degrees right of a 720 range
+     * with gas half way, and 90 degrees left with the brake floored. */
+    {
+        static const char hex[] =
+            "01808080800800000000000000000000000000000000000000000000000000000000000000000000000000a77fffffffffffff00ffff00000000000000000000";
+        uint8_t t3[64];
+        for (int i = 0; i < 64; ++i) { unsigned v; sscanf(hex + 2 * i, "%2x", &v); t3[i] = (uint8_t)v; }
+        assert(kbm_wheel_guess_inverted(KBM_WHEEL_PS, t3, 64) == 1);
+        assert(kbm_wheel_parse(KBM_WHEEL_PS, t3, 64, 1, &w));
+        assert(w.steer == 0x7fa7 && w.gas == 0 && w.brake == 0 && w.clutch == 0 && w.buttons == 0 && w.gear == 0);
+        kbm_wheel_shape(&w, &c, KBM_LAYER_VEHICLE, 720, 1, &s);
+        assert(s.lx == 128 && s.l2 == 0 && s.r2 == 0);              /* 0.2 degrees off centre: rests */
+        uint16_t st = 32768 + 45 * 65536 / 720;
+        t3[43] = st & 0xff; t3[44] = st >> 8; t3[45] = 0xff; t3[46] = 0x7f;   /* gas half way (inverted 0x7fff) */
+        assert(kbm_wheel_parse(KBM_WHEEL_PS, t3, 64, 1, &w));
+        kbm_wheel_shape(&w, &c, KBM_LAYER_VEHICLE, 720, 1, &s);
+        assert(s.lx > 128 + 32 && s.lx < 128 + 60 && s.r2 > 100 && s.r2 < 160 && s.l2 == 0);
+        KbmFrame mf; memset(&mf, 0, sizeof(mf)); mf.lx = mf.ly = mf.rx = mf.ry = 128;
+        kbm_pad_merge(&mf, &s);                                      /* what the virtual DualSense gets */
+        assert(mf.lx == s.lx && mf.r2 == s.r2);
+        st = 32768 - 90 * 65536 / 720;
+        t3[43] = st & 0xff; t3[44] = st >> 8; t3[45] = t3[46] = 0xff; t3[47] = t3[48] = 0x00;
+        assert(kbm_wheel_parse(KBM_WHEEL_PS, t3, 64, 1, &w));
+        kbm_wheel_shape(&w, &c, KBM_LAYER_VEHICLE, 720, 1, &s);
+        assert(s.lx > 128 - 70 && s.lx < 128 - 40 && s.l2 == 255 && s.r2 == 0);   /* a quarter of the lock + 25% anti-deadzone */
+        t3[0] = 0x05;                                                /* another report id: not a wheel state */
+        assert(!kbm_wheel_parse(KBM_WHEEL_PS, t3, 64, 1, &w));
+        assert(!kbm_wheel_parse(KBM_WHEEL_PS, t3, 40, 1, &w));
+    }
+    /* the IN endpoint's polling interval and packet size are kept (logged when a wheel connects) */
+    assert(kbm_wheel_find_iface(cfg, sizeof(cfg), &L) && L.in_interval == 1 && L.in_maxpkt == 64);
 
     /* commands (lg4ff) */
     uint8_t cmd[7], two[2][7]; int rid;

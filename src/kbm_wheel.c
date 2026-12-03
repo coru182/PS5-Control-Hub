@@ -72,6 +72,7 @@ const char *kbm_wheel_name(const KbmWheelId *id) {
 int kbm_wheel_find_iface(const uint8_t *d, size_t n, KbmPadLayout *out) {
     if (!out) return 0;
     out->type = KBM_PAD_NONE; out->iface = out->ep_in = out->ep_out = -1;
+    out->in_interval = -1; out->in_maxpkt = 0;
     if (!d || n < 9) return 0;
     int in_hid = 0, iface = -1;
     for (size_t i = 0; i + 2 <= n;) {
@@ -83,7 +84,10 @@ int kbm_wheel_find_iface(const uint8_t *d, size_t n, KbmPadLayout *out) {
             iface = d[i + 2];
             out->ep_out = -1;
         } else if (type == 5 && len >= 7 && in_hid && (d[i + 3] & 3) == 3) {   /* interrupt endpoint */
-            if ((d[i + 2] & 0x80) && out->ep_in < 0) { out->ep_in = d[i + 2]; out->iface = iface; }
+            if ((d[i + 2] & 0x80) && out->ep_in < 0) {
+                out->ep_in = d[i + 2]; out->iface = iface;
+                out->in_maxpkt = d[i + 4] | (d[i + 5] & 0x07) << 8; out->in_interval = d[i + 6];
+            }
             else if (!(d[i + 2] & 0x80) && out->ep_out < 0) out->ep_out = d[i + 2];
         }
         i += len;

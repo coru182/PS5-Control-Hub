@@ -2,6 +2,13 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## v0.20.1: wheel diagnostics (Thrustmaster T300 tester log)
+
+- A tester's log (T300 RS on its PS4 position, firmware 10.60, v0.19) showed the bridge reading the wheel correctly: report layout (wheel at byte 43, pedals inverted at rest), Thrustmaster commands accepted, a wheel button switching the virtual DualSense on, GTA VI's car mode while driving. It could not show what the wheel sent while driving or what the game received. This version logs both; how the wheel is driven does not change.
+- **WHEEL line** next to each INJECT line while a wheel is connected (every 5 s for the first 2 minutes, then every 60 s): reports and reports per second, reports it could not read, steering range in degrees, highest gas / brake / clutch, buttons pressed, vehicle mode, and what the virtual DualSense got (left stick X range, highest L2 / R2; 128 = centre).
+- The first 3 wheel reports it can't read go to the log in hex. The wheel's IN endpoint polling interval and packet size are logged when it connects. *Steering + pedals on / off* is logged when GTA VI switches between on foot and a vehicle. *Wheel gone* says after how many seconds and reports.
+- PC test with that tester's real T300 report: pedals, steering, left stick and triggers.
+
 ## v0.20: F12 on/off mode and standby start (for the GTAVI 60 FPS Patch bundle)
 
 - **F12 can switch keyboard & mouse on and off** instead of closing the bridge (setting *F12 turns keyboard & mouse on and off* under General, off by default). With it on: F12 creates the virtual DualSense, F12 again deletes it so your real DualSense plays (the same path as F6), and **Shift+F12** closes the bridge. The pause button on the settings page shows F12 in this mode.
