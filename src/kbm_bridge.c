@@ -50,7 +50,7 @@
 #ifndef KBM_DIAG_ONLY
 #define KBM_DIAG_ONLY 0
 #endif
-#define KBM_VERSION "0.19"
+#define KBM_VERSION "0.20"
 
 extern void ghostpad_status_log(const char *fmt, ...);
 #define KLOG(...) ghostpad_status_log("[KBM] " __VA_ARGS__)
@@ -127,6 +127,9 @@ static void focus_probe(int big_app) {
 #define KBM_CFG_DIR  "/data/ps5-kbm"
 #define KBM_CFG_PATH "/data/ps5-kbm/config.ini"
 #define KBM_PROFILES_DIR "/data/ps5-kbm/profiles"
+/* One-shot hint from a launcher (GTAVI 60 FPS Patch): read at start, then deleted. */
+#define KBM_LAUNCH_HINT "/data/ps5-kbm/launch.ini"
+#define KBM_LAUNCH_HINT_MAX_AGE_S 180
 #define KBM_CAPTURE_TIMEOUT_S 10
 /* etaHEN starts <dir>/<name>.elf at load when <name>.elf.auto_start exists. */
 #define KBM_AUTOSTART_ELF    "/data/etaHEN/payloads/ps5-kbm-bridge.elf"
@@ -181,6 +184,12 @@ static volatile int g_raw_active = 0, g_raw_l2 = 0, g_raw_sens = 8, g_raw_yratio
 static volatile uint32_t g_gta6_class = 0;     /* vehicle class the player sits in (0 = none) */
 #define KBM_GTA6_LEARNED "/data/ps5-kbm/gta6_vehicles.txt"
 static volatile int g_activation_requested = 0;
+/* F12 toggle mode (v0.20): F12 = virtual DualSense on / off, Shift+F12 = quit.
+ * g_hint_f12: this session only, from the launch hint (-1 = follow the setting).
+ * g_standby: started without the virtual DualSense; F12 (or F8) creates it. */
+static int g_hint_f12 = -1;
+static volatile int g_standby = 0;
+static char g_launch_from[32];
 static volatile int g_stop_requested = 0;
 static volatile int g_running = 0;
 static volatile int g_want_capture = 1;  /* 0 while a native title runs */
@@ -216,6 +225,7 @@ static void unlock(void *u) { (void)u; pthread_mutex_unlock(&g_lock); }
 static int g_sys_lang = KBM_LANG_AUTO;          /* detected PS5 system language */
 static int lang_en(void) { return kbm_lang_effective(&g_cfg, g_sys_lang) == KBM_LANG_EN; }
 const char *kbm_tr(const char *es, const char *en) { return lang_en() ? en : es; }
+static int f12_toggle_on(void) { return g_hint_f12 >= 0 ? g_hint_f12 : g_cfg.f12_toggle; }
 /* Same arguments for both formats. */
 #define NOTIFY2(es, en, ...) do { if (g_notify) g_notify(lang_en() ? (en) : (es), __VA_ARGS__); } while (0)
 
@@ -227,7 +237,9 @@ static void refresh_status_locked(void) {
     else if (KBM_DIAG_ONLY) set_status("diag");
     else if (g_rt.paused) set_status("paused");
     else if (g_rt.vda && (g_rt.receiver || g_pad.connected)) set_status("active");
+    else if (g_standby && !g_activation_requested) set_status("standby");
     else set_status("waiting");
+    g_rt.f12_toggle = f12_toggle_on();
 }
 
 /* ---------------------------------------------------------------- config */
@@ -274,6 +286,7 @@ static void set_overlay_locked(int on, const char *why) {
 static void config_changed(void *u) {   /* lock held */
     (void)u;
     apply_profile_locked(g_rt.title);
+    refresh_status_locked();   /* f12_toggle may have changed */
     g_cfg_dirty = 1;
 }
 
@@ -309,6 +322,30 @@ static void load_config(void) {
     int applied = kbm_config_parse(&g_cfg, buf);
     KLOG("config loaded: %d settings, default profile=%s, %d remembered games\n",
          applied, g_cfg.default_profile, g_cfg.n_titles);
+}
+
+/* A launcher can ask for this session only: F12 toggle mode and / or standby (no virtual
+ * DualSense until F12). The file is deleted once read and ignored when it is old. */
+static void read_launch_hint(void) {
+    struct stat st;
+    if (stat(KBM_LAUNCH_HINT, &st) != 0) return;
+    char buf[512];
+    ssize_t n = -1;
+    int fd = open(KBM_LAUNCH_HINT, O_RDONLY);
+    if (fd >= 0) { n = read(fd, buf, sizeof(buf) - 1); close(fd); }
+    if (unlink(KBM_LAUNCH_HINT) != 0) KLOG("launch hint: could not delete %s errno=%d\n", KBM_LAUNCH_HINT, errno);
+    if (n <= 0) return;
+    buf[n] = 0;
+    long age = (long)(time(NULL) - st.st_mtime);
+    if (age < -60 || age > KBM_LAUNCH_HINT_MAX_AGE_S) { KLOG("launch hint ignored (%ld s old)\n", age); return; }
+    KbmLaunchHint h;
+    if (kbm_launch_hint_parse(buf, &h) <= 0) return;
+    g_hint_f12 = h.f12_toggle;
+    g_standby = KBM_DIAG_ONLY ? 0 : h.standby;
+    snprintf(g_launch_from, sizeof(g_launch_from), "%s", h.from[0] ? h.from : "launcher");
+    snprintf(g_rt.launched_by, sizeof(g_rt.launched_by), "%s", g_launch_from);
+    refresh_status_locked();   /* before the threads start: no lock needed yet */
+    KLOG("launch hint from %s: f12_toggle=%d standby=%d (this session only)\n", g_launch_from, h.f12_toggle, g_standby);
 }
 
 /* ---------------------------------------------------------------- API glue */
@@ -405,6 +442,16 @@ static int api_diag_extra(void *u, char *buf, size_t n) {
     } else APP("\n(no %s)\n", KBM_LOG_PATH);
     #undef APP
     return (int)len;
+}
+static void api_activate(void *u) {   /* web UI: same as F12 in standby / F8 */
+    (void)u;
+    if (KBM_DIAG_ONLY) return;
+    pthread_mutex_lock(&g_lock);
+    g_standby = 0;
+    if (!g_activation_requested) { g_activation_requested = 1; KLOG("activation requested from web UI\n"); }
+    set_paused_locked(0, "web UI");
+    refresh_status_locked();
+    pthread_mutex_unlock(&g_lock);
 }
 static void api_retake(void *u) { (void)u; if (!g_retake_req) { g_retake_req = 1; KLOG("reconnect keyboard and mouse requested from web UI\n"); } }
 
@@ -814,8 +861,29 @@ static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uin
         active = (buf[0] != 0) || slots > 0;
         if (active && g_keyboard_activity++ == 0) KLOG("keyboard activity confirmed (keycodes not logged)\n");
         if (c->kb_logged < 12) { ++c->kb_logged; KLOG("kb sample #%u (take %d) len=%u modifiers_set=%d keys_down=%d\n", c->kb_logged, g_take_count, (unsigned)len, buf[0] != 0, slots); }
-        if (f12 && !c->f12_was) { g_stop_requested = 1; KLOG("F12 pressed: stop requested\n"); }
+        if (f12 && !c->f12_was) {
+            int shift = (buf[0] & 0x22) != 0;   /* left / right Shift */
+            if (!KBM_DIAG_ONLY && !shift && f12_toggle_on()) {
+                if (!g_activation_requested) {
+                    pthread_mutex_lock(&g_lock);
+                    g_standby = 0;
+                    g_activation_requested = 1;
+                    set_paused_locked(0, "F12");
+                    refresh_status_locked();
+                    pthread_mutex_unlock(&g_lock);
+                    KLOG("F12 pressed: keyboard & mouse on (virtual controller requested)\n");
+                } else {
+                    pthread_mutex_lock(&g_lock);
+                    set_paused_locked(!g_rt.paused, "F12");
+                    pthread_mutex_unlock(&g_lock);
+                }
+            } else {
+                g_stop_requested = 1;
+                KLOG("%s pressed: stop requested\n", shift ? "Shift+F12" : "F12");
+            }
+        }
         if (f8 && !c->f8_was && !KBM_DIAG_ONLY && !g_activation_requested && g_mouse_activity) {
+            g_standby = 0;
             g_activation_requested = 1;
             KLOG("F8 pressed: virtual controller activation requested\n");
         } else if (f8 && !c->f8_was && (g_activation_requested || KBM_DIAG_ONLY) && !g_retake_req) {
@@ -872,7 +940,7 @@ static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uin
     }
     if (!KBM_DIAG_ONLY && !g_activation_requested && g_keyboard_activity && g_mouse_activity) {
         pthread_mutex_lock(&g_lock);
-        int autoa = g_cfg.auto_activate;
+        int autoa = g_cfg.auto_activate && !g_standby;
         pthread_mutex_unlock(&g_lock);
         if (autoa) {
             g_activation_requested = 1;
@@ -1129,7 +1197,7 @@ static void *pad_thread(void *arg) {
             snprintf(g_rt.pad, sizeof(g_rt.pad), "%s", kbm_pad_name(L->type));
             refresh_status_locked();
         }
-        int autoa = g_cfg.auto_activate;
+        int autoa = g_cfg.auto_activate && !g_standby;
         pthread_mutex_unlock(&g_lock);
         g_last_input_ns = now;
         if (first) {
@@ -1431,7 +1499,7 @@ static void *wheel_thread(void *arg) {
             snprintf(g_rt.pad, sizeof(g_rt.pad), "%s", name);
             refresh_status_locked();
         }
-        int autoa = g_cfg.auto_activate;
+        int autoa = g_cfg.auto_activate && !g_standby;
         pthread_mutex_unlock(&g_lock);
         g_last_input_ns = now;
         if (first) {
@@ -1884,7 +1952,10 @@ static void *watch_thread(void *unused) {
         if (g_pause_notify >= 0) {
             int on = g_pause_notify;
             g_pause_notify = -1;
-            if (on) NOTIFY("%s", kbm_tr("KBM: DualSense virtual apagado. Usa tu DualSense; F6 para volver (apaga antes el DualSense)",
+            if (on && f12_toggle_on())
+                NOTIFY("%s", kbm_tr("KBM: teclado y mouse apagados, juega con tu DualSense. F12 = teclado y mouse otra vez",
+                                    "KBM: keyboard & mouse off, play with your DualSense. F12 = keyboard & mouse again"));
+            else if (on) NOTIFY("%s", kbm_tr("KBM: DualSense virtual apagado. Usa tu DualSense; F6 para volver (apaga antes el DualSense)",
                                         "KBM: virtual DualSense off. Use your DualSense; F6 to come back (turn the DualSense off first)"));
         }
         if (g_stick_notify >= 0) {
@@ -1961,6 +2032,7 @@ int kbm_bridge_start(kbm_inject_cb inject, kbm_notify_cb notify) {
     g_rt.version = KBM_VERSION;
     g_rt.diag = KBM_DIAG_ONLY;
     load_config();
+    read_launch_hint();
     {
         int id = -1;
         int rc = sceSystemServiceParamGetInt(KBM_SYS_PARAM_LANG, &id);
@@ -1985,6 +2057,7 @@ int kbm_bridge_start(kbm_inject_cb inject, kbm_notify_cb notify) {
     g_api.set_layer = api_set_layer;
     g_api.profiles_dir = KBM_PROFILES_DIR;
     g_api.retake = api_retake;
+    g_api.activate = api_activate;
     g_api.diag_extra = api_diag_extra;
     /* Single instance: the settings port doubles as a lock. If it is taken,
      * another bridge (e.g. autostarted by etaHEN) already owns the receiver. */
@@ -2017,6 +2090,20 @@ int kbm_bridge_start(kbm_inject_cb inject, kbm_notify_cb notify) {
 }
 
 int kbm_bridge_activation_requested(void) { return KBM_DIAG_ONLY ? 0 : g_activation_requested; }
+int kbm_bridge_f12_toggle(void) {
+    pthread_mutex_lock(&g_lock);
+    int t = f12_toggle_on();
+    pthread_mutex_unlock(&g_lock);
+    return t;
+}
+int kbm_bridge_standby(void) { return g_standby && !g_activation_requested; }
+void kbm_bridge_activation_failed(void) {
+    pthread_mutex_lock(&g_lock);
+    g_activation_requested = 0;
+    if (f12_toggle_on()) g_standby = 1;
+    refresh_status_locked();
+    pthread_mutex_unlock(&g_lock);
+}
 int kbm_bridge_stop_requested(void) { return g_stop_requested; }
 uint32_t kbm_bridge_idle_limit_s(void) {
     pthread_mutex_lock(&g_lock);

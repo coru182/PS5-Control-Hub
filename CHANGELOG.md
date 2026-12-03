@@ -2,6 +2,14 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## v0.20: F12 on/off mode and standby start (for the GTAVI 60 FPS Patch bundle)
+
+- **F12 can switch keyboard & mouse on and off** instead of closing the bridge (setting *F12 turns keyboard & mouse on and off* under General, off by default). With it on: F12 creates the virtual DualSense, F12 again deletes it so your real DualSense plays (the same path as F6), and **Shift+F12** closes the bridge. The pause button on the settings page shows F12 in this mode.
+- **Standby start for launchers:** a launcher can write a one-shot `/data/ps5-kbm/launch.ini` (`f12_toggle=1`, `standby=1`, `from=<name>`) right before it starts the bridge. The bridge reads it, deletes it and ignores it if it is more than 3 minutes old. It only changes that session; your settings stay as they are. In standby the bridge takes the keyboard and mouse but makes no virtual controller until you press F12 (or F8, or *Use keyboard & mouse* on the settings page), so your DualSense keeps playing. Used by [GTAVI 60 FPS Patch](https://github.com/coru182/GTAVI-60-FPS-Patch).
+- In F12 on/off mode, if the virtual DualSense can't be created the first time, the bridge no longer quits: it stays in standby and tells you to turn your DualSense off and press F12 again.
+- New status *standby* and *started by …* on the settings page; `/api/activate` (web) does what F12 does in standby.
+- **Not tested on console yet.** Creating the virtual DualSense in the middle of a game (after other payloads are loaded) is the part to watch: v0.18's F6 pause already deletes and re-creates it the same way.
+
 ## v0.19: Thrustmaster T300 RS GT / T-GT and Hori Racing Wheel Apex
 
 - **Thrustmaster T300 RS (GT Edition) and T-GT II**, with the base switch on **PS4** (`044f:b66d`; the T-GT II's PC mode uses the same id): read with the same PlayStation wheel report as the G29, and the rotation per vehicle and the centering spring use Thrustmaster's own commands (open, gain, autocenter, range up to 1080°) from the Linux driver hid-tmff2.

@@ -138,6 +138,12 @@ try:
     assert api("/api/stick?on=0")[1]["ok"] and api("/api/state")[1]["runtime"]["stick_mode"] == 0
     assert api("/api/pause?on=1")[1]["ok"] and api("/api/state")[1]["runtime"]["paused"] == 1
     assert api("/api/pause?on=0")[1]["ok"] and api("/api/state")[1]["runtime"]["paused"] == 0
+    # v0.20 F12 toggle mode: setting, runtime fields, web activation
+    st = api("/api/state")[1]
+    assert st["config"]["f12_toggle"] == 0 and st["runtime"]["f12_toggle"] == 0 and st["runtime"]["launched_by"] == ""
+    assert api("/api/global?f12_toggle=1")[1]["ok"] and api("/api/state")[1]["config"]["f12_toggle"] == 1
+    assert api("/api/global?f12_toggle=0")[1]["ok"] and api("/api/state")[1]["config"]["f12_toggle"] == 0
+    assert api("/api/activate")[1]["ok"] and api("/api/state")[1]["runtime"]["status"] == "active"
     # steering wheel settings (clamped), runtime fields present
     c = api("/api/state")[1]["config"]
     assert c["wheel_ffb"] == 1 and c["wheel_spring"] == 40 and c["wheel_car"] == 720 and c["wheel_bike"] == 180 and c["wheel_adz"] == 25
@@ -157,6 +163,7 @@ try:
 
     ini = open(cfg_out).read()
     assert "notify_mode=1" in ini and "curve=40" in ini and "deadzone=24" in ini
+    assert "f12_toggle=0" in ini
     assert "lang=auto" in ini and "idle_exit_min=0" in ini and "ads_pct=220" in ini and "pointer_sens=50" in ini and "game_hooks=1" in ini and "wheel_car=720" in ini
     assert "PPSA04289=requiem" in ini and "[profile.re2r]" not in ini and "[profile.requiem]" in ini and "[profile.elden_ring]" not in ini and "key.heal=Q,H" in ini and "inject_hz=120" in ini
 

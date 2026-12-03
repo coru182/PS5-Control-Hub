@@ -83,6 +83,7 @@ static void rt_json(KbmJson *j, const KbmRuntime *r) {
     kbm_json_fmt(j, ",\"sys_lang\":\"%s\",\"lang\":\"%s\"", r->sys_lang ? kbm_lang_code(r->sys_lang) : "", kbm_lang_code(r->lang));
     kbm_json_raw(j, ",\"pad\":"); kbm_json_str(j, r->pad);
     kbm_json_fmt(j, ",\"paused\":%d", r->paused);
+    kbm_json_fmt(j, ",\"f12_toggle\":%d,\"launched_by\":", r->f12_toggle); kbm_json_str(j, r->launched_by);
     kbm_json_fmt(j, ",\"stick_mode\":%d,\"gta6\":", r->stick_mode); kbm_json_str(j, r->gta6[0] ? r->gta6 : "off");
     kbm_json_fmt(j, ",\"gta6_vehicle\":%d,\"gta6_class\":\"%08x\"", r->gta6_vehicle, r->gta6_class);
     kbm_json_fmt(j, ",\"wheel_ffb\":%d,\"wheel_max\":%d", r->wheel_ffb, r->wheel_max);
@@ -169,6 +170,11 @@ int kbm_api_command(KbmApi *api, const char *path, const KbmQuery *q, char *out,
         api->retake(api->user);
         return reply(out, n, 1, "reconnecting", NULL, NULL);
     }
+    if (!strcmp(path, "/api/activate")) {
+        if (!api->activate) return reply(out, n, 0, "not available", NULL, NULL);
+        api->activate(api->user);
+        return reply(out, n, 1, "activating", NULL, NULL);
+    }
     if (!strcmp(path, "/api/stop")) {
         api->stop(api->user);
         return reply(out, n, 1, "stopping", NULL, NULL);
@@ -254,6 +260,7 @@ int kbm_api_command(KbmApi *api, const char *path, const KbmQuery *q, char *out,
         if (get_int(q, "auto_native", &v)) c->auto_native = v ? 1 : 0;
         if (get_int(q, "notify_mode", &v)) c->notify_mode = v ? 1 : 0;
         if (get_int(q, "game_hooks", &v)) c->game_hooks = v ? 1 : 0;
+        if (get_int(q, "f12_toggle", &v)) c->f12_toggle = v ? 1 : 0;
         if (get_int(q, "wheel_ffb", &v)) c->wheel_ffb = v ? 1 : 0;
         if (get_int(q, "wheel_spring", &v)) c->wheel_spring = v < 0 ? 0 : v > 100 ? 100 : v;
         if (get_int(q, "wheel_car", &v)) c->wheel_car = v < 40 ? 40 : v > 1080 ? 1080 : v;

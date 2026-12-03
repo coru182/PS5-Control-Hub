@@ -41,7 +41,7 @@ Teclado y mouse en cualquier juego de PS5, sin adaptadores ni PC. Un payload par
 | F9 | Mouse como cursor / como cámara |
 | F10 | En el juego: medir la zona muerta del stick derecho del juego (en el ELF de diagnóstico: prueba de devolver el teclado y el mouse) |
 | F11 | Abrir los ajustes en el navegador de la PS5 |
-| F12 | Detener el bridge |
+| F12 | Detener el bridge. Con *F12 prende y apaga teclado y mouse* (General) o si lo arrancó [GTAVI 60 FPS Patch](https://github.com/coru182/GTAVI-60-FPS-Patch): F12 = teclado y mouse sí / no, **Shift+F12** = detener |
 
 ## Requisitos
 
@@ -157,6 +157,7 @@ Perfiles de otros jugadores son bienvenidos (issues o pull requests), mejor con 
 | Mandos de Xbox por cable (v0.14) | Pruebas en PC de la detección, el lector de Xbox 360 y la combinación; el arranque y el mapeo del Xbox One son de Ghostcontrol (confirmados por ellos en PS5). **No probado en consola con el bridge** |
 | Modos bici y avión (v0.12) | Pruebas en PC. En GTA V, el botón de disparo de los aviones y el freno de la bici no coinciden entre las fuentes (notas en `data/profiles/gta5.json`) |
 | Puntería 1:1 y detección de vehículos en GTA VI (v0.16) | Gancho, código y marca de vehículo probados en GTA VI 01.002.001 por soldsawn en su fork. Nuestra versión (controles de choque, protección de juego cerrado, clases de vehículo) probada en PC contra un proceso de juego simulado. **Todavía no la probamos en consola** |
+| Modo F12 sí/no, arranque en espera desde un lanzador (v0.20) | Pruebas en PC (opción, lector del aviso de arranque, página, API). El camino de borrar / volver a crear de F6 que usa es de v0.18. **Todavía no probado en consola** |
 | Thrustmaster T300 RS GT / T-GT II, Hori Racing Wheel Apex (v0.19) | Pruebas en PC de ids, reportes y comandos (de hid-tmff2 y el manual de Hori). **Todavía no probado en consola**; los otros modos graban 30 s de reportes en el log para poder agregarlos |
 | Volante Logitech G29 / G923 (v0.17) | Pruebas en PC de la detección, lectura de reportes, forma de dirección/pedales y los comandos (del driver de Linux, GIMX y lib-g29). **Todavía no probado en consola**; G29 en posición PS4: los comandos de giro y resorte son la parte menos segura |
 | Arranque automático con etaHEN | Sin probar |

@@ -20,7 +20,8 @@ y un teclado y mouse USB (un receptor inalámbrico con los dos, o dos dispositiv
 4. Arranque automático (solo etaHEN): copiá etaHEN/payloads/* a /data/etaHEN/payloads/.
 
 Teclas reservadas: Windows = botón PS · F6 pausa (DualSense real) · F7 modo stick (GTA VI) · F8 activar a mano · F9 mouse cursor/cámara ·
-F10 medir zona muerta · F11 ajustes · F12 detener.
+F10 medir zona muerta · F11 ajustes · F12 detener (con "F12 prende y apaga teclado y mouse":
+F12 = sí/no, Shift+F12 = detener).
 Perfiles propios: en la página de ajustes, "Compartir e importar perfiles".
 
 ENGLISH
@@ -40,7 +41,8 @@ and a USB keyboard and mouse (one wireless receiver for both, or two USB devices
 4. Automatic start (etaHEN only): copy etaHEN/payloads/* to /data/etaHEN/payloads/.
 
 Reserved keys: Windows = PS button · F6 pause (real DualSense) · F7 stick mode (GTA VI) · F8 start by hand · F9 mouse cursor/camera ·
-F10 measure dead zone · F11 settings · F12 stop.
+F10 measure dead zone · F11 settings · F12 stop (with "F12 turns keyboard & mouse on and off":
+F12 = on/off, Shift+F12 = stop).
 Your own profiles: on the settings page, "Share and import profiles".
 
 Experimental. Offline play only: some online games ban keyboard/mouse adapters.

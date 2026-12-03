@@ -69,6 +69,7 @@ typedef struct {
     int lang;             /* KBM_LANG_AUTO (follow the PS5 system language) / ES / EN */
     int notify_mode;      /* PS5 notification when switching on foot / vehicle */
     int game_hooks;       /* GTA VI: 1:1 raw mouse aim (patches the camera code) + live vehicle detection */
+    int f12_toggle;       /* 1 = F12 switches keyboard & mouse on / off (Shift+F12 quits); 0 = F12 quits */
     /* Logitech G29 / G923 (kbm_wheel.c) */
     int wheel_ffb;        /* 1 = set the wheel's range per vehicle and its centering spring */
     int wheel_spring;     /* centering spring strength, % */
@@ -113,6 +114,16 @@ const char *kbm_lang_code(int lang);      /* "auto" | "es" | "en" */
 int kbm_lang_from_system(int id);
 
 void kbm_config_defaults(KbmConfig *c);
+
+/* One-shot launch hint (/data/ps5-kbm/launch.ini) written by a launcher right before it starts the
+ * bridge, e.g. the GTAVI 60 FPS Patch bundle: "f12_toggle=1", "standby=1", "from=<name>". It only
+ * changes this session (never saved). Unknown keys are ignored. Returns how many keys it understood. */
+typedef struct {
+    int f12_toggle;       /* -1 = not given, else 0 / 1 */
+    int standby;          /* 1 = start without the virtual DualSense; F12 (or F8) creates it */
+    char from[32];        /* who wrote it (logged) */
+} KbmLaunchHint;
+int kbm_launch_hint_parse(const char *text, KbmLaunchHint *out);
 int  kbm_profile_reset(KbmConfig *c, const char *id);       /* 0 ok, -1 unknown */
 int  kbm_profile_modified(const KbmProfile *p);             /* differs from built-in */
 /* Parse INI text over the current contents (call defaults first). Returns

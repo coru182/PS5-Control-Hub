@@ -98,6 +98,39 @@ int kbm_profile_modified(const KbmProfile *p) {
 }
 
 /* ------------------------------------------------------------------ language */
+static char *trim(char *s);
+int kbm_launch_hint_parse(const char *text, KbmLaunchHint *out) {
+    memset(out, 0, sizeof(*out));
+    out->f12_toggle = -1;
+    int n = 0;
+    while (text && *text) {
+        char line[96];
+        size_t len = strcspn(text, "\r\n");
+        size_t c = len < sizeof(line) - 1 ? len : sizeof(line) - 1;
+        memcpy(line, text, c);
+        line[c] = 0;
+        text += len;
+        while (*text == '\r' || *text == '\n') ++text;
+        char *s = line;
+        while (*s == ' ' || *s == '\t') ++s;
+        if (!*s || *s == '#' || *s == ';') continue;
+        char *eq = strchr(s, '=');
+        if (!eq) continue;
+        *eq = 0;
+        char *k = trim(s), *v = trim(eq + 1);
+        if (!strcmp(k, "f12_toggle")) { out->f12_toggle = atoi(v) ? 1 : 0; ++n; }
+        else if (!strcmp(k, "standby")) { out->standby = atoi(v) ? 1 : 0; ++n; }
+        else if (!strcmp(k, "from")) {
+            size_t i = 0;
+            for (; v[i] && i + 1 < sizeof(out->from); ++i)
+                out->from[i] = (v[i] >= 0x20 && v[i] < 0x7f) ? v[i] : '?';
+            out->from[i] = 0;
+            ++n;
+        }
+    }
+    return n;
+}
+
 int kbm_lang_effective(const KbmConfig *c, int sys) {
     if (c->lang == KBM_LANG_ES || c->lang == KBM_LANG_EN) return c->lang;
     return sys == KBM_LANG_ES ? KBM_LANG_ES : KBM_LANG_EN;
@@ -372,6 +405,7 @@ int kbm_config_parse(KbmConfig *c, const char *text) {
             if (!strcmp(k, "inject_hz")) c->inject_hz = iv;
             else if (!strcmp(k, "auto_activate")) c->auto_activate = iv ? 1 : 0;
             else if (!strcmp(k, "game_hooks")) c->game_hooks = iv ? 1 : 0;
+            else if (!strcmp(k, "f12_toggle")) c->f12_toggle = iv ? 1 : 0;
             else if (!strcmp(k, "wheel_ffb")) c->wheel_ffb = iv ? 1 : 0;
             else if (!strcmp(k, "wheel_spring")) c->wheel_spring = clampi(iv, 0, 100);
             else if (!strcmp(k, "wheel_car")) c->wheel_car = clampi(iv, 40, 1080);
@@ -432,8 +466,8 @@ int kbm_config_write(const KbmConfig *c, char *buf, size_t n) {
     buf[0] = 0;
     outf(&o, "# PS5 KBM Bridge config (v2). Editable from http://<PS5-IP>:8099\n"
              "# Only profiles you changed are stored; the rest come built into the bridge.\n");
-    outf(&o, "[global]\ninject_hz=%d\nauto_activate=%d\nrelease_on_exit=%d\nnative_switch=%d\nauto_native=%d\nidle_exit_min=%d\nopen_settings_on_launch=%d\npointer_sens=%d\nlang=%s\nnotify_mode=%d\ngame_hooks=%d\nwheel_ffb=%d\nwheel_spring=%d\nwheel_car=%d\nwheel_bike=%d\nwheel_air=%d\nwheel_adz=%d\nwheel_pedal_adz=%d\nwheel_reverse=%d\ndefault_profile=%s\n\n",
-         c->inject_hz, c->auto_activate, c->release_on_exit, c->native_switch, c->auto_native, c->idle_exit_min, c->open_settings_on_launch, c->pointer_sens, kbm_lang_code(c->lang), c->notify_mode, c->game_hooks,
+    outf(&o, "[global]\ninject_hz=%d\nauto_activate=%d\nrelease_on_exit=%d\nnative_switch=%d\nauto_native=%d\nidle_exit_min=%d\nopen_settings_on_launch=%d\npointer_sens=%d\nlang=%s\nnotify_mode=%d\ngame_hooks=%d\nf12_toggle=%d\nwheel_ffb=%d\nwheel_spring=%d\nwheel_car=%d\nwheel_bike=%d\nwheel_air=%d\nwheel_adz=%d\nwheel_pedal_adz=%d\nwheel_reverse=%d\ndefault_profile=%s\n\n",
+         c->inject_hz, c->auto_activate, c->release_on_exit, c->native_switch, c->auto_native, c->idle_exit_min, c->open_settings_on_launch, c->pointer_sens, kbm_lang_code(c->lang), c->notify_mode, c->game_hooks, c->f12_toggle,
          c->wheel_ffb, c->wheel_spring, c->wheel_car, c->wheel_bike, c->wheel_air, c->wheel_adz, c->wheel_pedal_adz, c->wheel_reverse, c->default_profile);
     outf(&o, "[titles]\n");
     for (int i = 0; i < c->n_titles; ++i) outf(&o, "%s=%s\n", c->titles[i].tid, c->titles[i].target);
@@ -520,11 +554,11 @@ int kbm_config_json(const KbmConfig *c, const char *edit, char *buf, size_t n) {
     KbmJson j; kbm_json_init(&j, buf, n);
     kbm_json_fmt(&j, "{\"inject_hz\":%d,\"effective_hz\":%d,\"auto_activate\":%d,\"release_on_exit\":%d,"
                  "\"native_switch\":%d,\"auto_native\":%d,\"idle_exit_min\":%d,\"open_settings_on_launch\":%d,\"pointer_sens\":%d,"
-                 "\"title_db\":%d,\"lang\":\"%s\",\"notify_mode\":%d,\"game_hooks\":%d,"
+                 "\"title_db\":%d,\"lang\":\"%s\",\"notify_mode\":%d,\"game_hooks\":%d,\"f12_toggle\":%d,"
                  "\"wheel_ffb\":%d,\"wheel_spring\":%d,\"wheel_car\":%d,\"wheel_bike\":%d,\"wheel_air\":%d,\"wheel_adz\":%d,\"wheel_pedal_adz\":%d,\"wheel_reverse\":%d,"
                  "\"default_profile\":", c->inject_hz, kbm_config_effective_hz(c),
                  c->auto_activate, c->release_on_exit, c->native_switch, c->auto_native, c->idle_exit_min,
-                 c->open_settings_on_launch, c->pointer_sens, KBM_TITLE_COUNT, kbm_lang_code(c->lang), c->notify_mode, c->game_hooks,
+                 c->open_settings_on_launch, c->pointer_sens, KBM_TITLE_COUNT, kbm_lang_code(c->lang), c->notify_mode, c->game_hooks, c->f12_toggle,
                  c->wheel_ffb, c->wheel_spring, c->wheel_car, c->wheel_bike, c->wheel_air, c->wheel_adz, c->wheel_pedal_adz, c->wheel_reverse);
     kbm_json_str(&j, c->default_profile);
     kbm_json_raw(&j, ",\"titles\":[");

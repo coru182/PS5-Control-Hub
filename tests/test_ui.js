@@ -180,7 +180,34 @@ const PORT = 18111, OUT = process.argv[2] || '.';
         await page.close();
       } finally { s6.kill(); }
     }
+    // ---- v0.20: started by the GTAVI 60 FPS Patch bundle: standby, F12 toggle, activate button ----
+    {
+      const P7 = PORT + 2;
+      const s7 = spawn(path.join(__dirname, 'host_server'), [String(P7), '-', 'PPSA38500'], { env: { ...process.env, KBM_FAKE_STANDBY: '1', KBM_SYS_LANG: 'en' } });
+      await new Promise(r => s7.stdout.once('data', r));
+      try {
+        const page = await browser.newPage({ viewport: {width: 390, height: 844} });
+        page.on('pageerror', e => errors.push('standby: ' + e.message));
+        await page.goto(`http://127.0.0.1:${P7}/`);
+        await page.waitForSelector('#binds tr');
+        const stats = await page.$eval('#stats', e => e.textContent);
+        if (!stats.includes('Standby: press F12 in game') || !stats.includes('started by GTAVI 60 FPS Patch')) throw new Error('standby status ' + stats);
+        if (await page.isChecked('#f12tog')) throw new Error('f12 toggle setting should stay off (session only)');
+        if (!(await page.$eval('#actBtn', b => b.textContent.includes('(F12)')))) throw new Error('activate button');
+        await page.click('#actBtn'); await page.waitForTimeout(700);
+        const ra = await (await browserReq.get(`http://127.0.0.1:${P7}/api/state`)).json();
+        if (ra.runtime.status !== 'active' || ra.runtime.vda !== 1) throw new Error('activate via button ' + ra.runtime.status);
+        if (!(await page.$eval('#pauseBtn', b => b.textContent.includes('(F12)')))) throw new Error('pause button shows F12 in toggle mode');
+        await page.check('#f12tog'); await page.waitForTimeout(500);
+        const rc = await (await browserReq.get(`http://127.0.0.1:${P7}/api/state`)).json();
+        if (rc.config.f12_toggle !== 1) throw new Error('f12 toggle checkbox');
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        if (overflow > 2) throw new Error('standby horizontal overflow ' + overflow);
+        await page.screenshot({ path: `${OUT}/ui_standby.png`, fullPage: false });
+        await page.close();
+      } finally { s7.kill(); }
+    }
     if (errors.length) throw new Error(errors.join('\n'));
-    console.log('PASS: web UI (GTA VI status + F7 + key reference, render, no overflow at 390px, game name + auto profile, grouped profile list, slider, key pick, capture, game/template/other buttons, title rule, auto native, ES/EN switch, autostart, idle, ADS, pointer, export/import/delete profile, diagnostics, reconnect, no JS errors)');
+    console.log('PASS: web UI (F12 standby + activate + toggle setting, GTA VI status + F7 + key reference, render, no overflow at 390px, game name + auto profile, grouped profile list, slider, key pick, capture, game/template/other buttons, title rule, auto native, ES/EN switch, autostart, idle, ADS, pointer, export/import/delete profile, diagnostics, reconnect, no JS errors)');
   } finally { await browser.close(); srv.kill(); }
 })().catch(e => { console.error('FAIL:', e.message); process.exit(1); });

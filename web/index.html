@@ -191,6 +191,7 @@ td.out{color:var(--dim);font-size:13px;white-space:nowrap}
     <label class="check"><input type="checkbox" id="rel"> <span data-i18n="opt_rel"></span></label>
     <label class="check"><input type="checkbox" id="notmode"> <span data-i18n="opt_notmode"></span></label>
     <label class="check"><input type="checkbox" id="hooks"> <span data-i18n="opt_hooks"></span></label>
+    <label class="check"><input type="checkbox" id="f12tog"> <span data-i18n="opt_f12tog"></span></label>
     <div id="autostartRow">
     <label class="check"><input type="checkbox" id="autostart"> <span data-i18n="opt_autostart"></span></label>
     <p class="muted" id="autostartNote" style="margin:0 0 8px 26px"></p>
@@ -254,9 +255,12 @@ es: {
   opt_auto:"Activar el DualSense virtual solo (sin F8) cuando respondan teclado y mouse",
   opt_nat:"En juegos marcados como nativos, devolver el teclado/mouse a la PS5",
   opt_autonat:"Marcar como nativos, sin preguntar, los juegos que según la base de datos ya soportan teclado/mouse en PS5 (Fortnite, Call of Duty, Battlefield 6…)",
-  opt_rel:"Al salir (F12), devolver el teclado/mouse a la PS5",
+  opt_rel:"Al salir (F12, o Shift+F12 en el modo de F12 si/no), devolver el teclado/mouse a la PS5",
   opt_autostart:"Iniciar automáticamente al cargar etaHEN",
   opt_notmode:"Avisar con una notificación al pasar de a pie a vehículo (GTA)",
+  opt_f12tog:"F12 prende y apaga teclado y mouse (vuelves a tu DualSense sin cerrar el bridge). Shift+F12 cierra el bridge",
+  st_standby:"En espera: pulsa F12 en el juego para usar teclado y mouse", st_paused12:"Teclado y mouse apagados: juega con tu DualSense (F12 para volver)",
+  act_btn:"Usar teclado y mouse", launched_by:"iniciado por {who}",
   opt_hooks:"GTA VI 01.002.001: puntería 1:1 del mouse (escribe un pequeño parche en la cámara del juego mientras juegas). La detección de vehículos solo lee memoria y queda siempre activa",
   k_gta6:"GTA VI", g6_off:"—", g6_waiting:"Buscando el juego…", g6_unsupported:"Versión no soportada (cámara normal)", g6_blocked:"Otro parche usa esa memoria: solo detección de vehículos",
   g6_detect:"Detección de vehículos (puntería 1:1 apagada)", g6_attached:"Puntería 1:1 en pausa (menú, mapa o rueda de armas)", g6_active:"Puntería 1:1 activa",
@@ -329,9 +333,12 @@ en: {
   opt_auto:"Create the virtual DualSense automatically (no F8) once the keyboard and mouse respond",
   opt_nat:"For games marked native, hand the keyboard/mouse back to the PS5",
   opt_autonat:"Mark as native, without asking, the games that the database says already support keyboard/mouse on PS5 (Fortnite, Call of Duty, Battlefield 6…)",
-  opt_rel:"On exit (F12), hand the keyboard/mouse back to the PS5",
+  opt_rel:"On exit (F12, or Shift+F12 in F12 on/off mode), hand the keyboard/mouse back to the PS5",
   opt_autostart:"Start automatically when etaHEN loads",
   opt_notmode:"Show a notification when switching between on foot and vehicle (GTA)",
+  opt_f12tog:"F12 turns keyboard & mouse on and off (back to your DualSense without closing the bridge). Shift+F12 closes the bridge",
+  st_standby:"Standby: press F12 in game to use keyboard & mouse", st_paused12:"Keyboard & mouse off: play with your DualSense (F12 to come back)",
+  act_btn:"Use keyboard & mouse", launched_by:"started by {who}",
   opt_hooks:"GTA VI 01.002.001: 1:1 mouse aim (writes a small patch into the game's camera while you play). Vehicle detection only reads memory and is always on",
   k_gta6:"GTA VI", g6_off:"—", g6_waiting:"Looking for the game…", g6_unsupported:"Version not supported (normal camera)", g6_blocked:"Another patch uses that memory: vehicle detection only",
   g6_detect:"Vehicle detection (1:1 aim off)", g6_attached:"1:1 aim paused (menu, map or weapon wheel)", g6_active:"1:1 aim on",
@@ -459,6 +466,11 @@ document.addEventListener("focusin", e => { if (e.target.tagName === "SELECT") f
 document.addEventListener("pointerdown", e => { if (e.target.tagName === "SELECT") freezeUntil = Date.now() + 15000; });
 document.addEventListener("change", () => { freezeUntil = 0; });
 
+function statusText(r){
+  if (r.status === "paused" && r.f12_toggle) return t("st_paused12");
+  const k = "st_" + r.status, v = t(k);
+  return (v === k ? r.status : v) + (r.launched_by ? " · " + t("launched_by", {who: r.launched_by}) : "");
+}
 function renderRuntime(){
   const r = S.runtime;
   $("ver").textContent = "v" + r.version + (r.diag ? " · diag" : "");
@@ -466,7 +478,7 @@ function renderRuntime(){
   const lat = r.e2i_p95_us ? (r.e2i_p50_us/1000).toFixed(1) + " / " + (r.e2i_p95_us/1000).toFixed(1) + " ms" : "—";
   const isNative = r.title_source === "native" || r.title_source === "auto_native";
   const items = [
-    [t("k_status"), t("st_" + r.status) === "st_" + r.status ? r.status : t("st_" + r.status)],
+    [t("k_status"), statusText(r)],
     [t("k_game"), r.title ? (r.title_name || r.title) : t("v_menu")],
     [t("k_profile"), isNative ? t("v_native") : pname(r.profile)],
     [t("k_receiver"), r.receiver ? t("v_rx_bridge") : t("v_rx_ps5")],
@@ -487,10 +499,12 @@ function renderRuntime(){
   if (setHTML($("ptrRow"), `<button class="small" id="ptrBtn">${esc(r.pointer_mode ? t("ptr_to_cam") : t("ptr_to_cur"))} (F9)</button>
       <button class="small" id="retakeBtn" title="${esc(t("retake_help"))}">${esc(t("retake"))} (F8)</button>`
       + (r.title === "PPSA38500" || r.stick_mode ? `<button class="small ${r.stick_mode ? "on" : ""}" id="stickBtn">${esc(r.stick_mode ? t("stick_off") : t("stick_on"))} (F7)</button>` : "")
-      + (r.vda || r.paused ? `<button class="small ${r.paused ? "on" : ""}" id="pauseBtn">${esc(r.paused ? t("pause_off") : t("pause_on"))} (F6)</button>` : ""))) {
+      + (r.vda || r.paused ? `<button class="small ${r.paused ? "on" : ""}" id="pauseBtn">${esc(r.paused ? t("pause_off") : t("pause_on"))} (${r.f12_toggle ? "F12" : "F6"})</button>` : "")
+      + (r.status === "standby" ? `<button class="small" id="actBtn">${esc(t("act_btn"))} (F12)</button>` : ""))) {
     $("ptrBtn").onclick = () => call("/api/pointer", {on: S.runtime.pointer_mode ? 0 : 1});
     if ($("stickBtn")) $("stickBtn").onclick = () => call("/api/stick", {on: S.runtime.stick_mode ? 0 : 1});
     if ($("pauseBtn")) $("pauseBtn").onclick = () => call("/api/pause", {on: S.runtime.paused ? 0 : 1});
+    if ($("actBtn")) $("actBtn").onclick = () => call("/api/activate");
     $("retakeBtn").onclick = () => call("/api/retake").then(j => { if (j && j.ok) toast(t("retake_ok")); });
   }
 
@@ -655,7 +669,7 @@ function renderConfig(){
   $("idle").value = String([0,15,30,60].includes(c.idle_exit_min) ? c.idle_exit_min : 0);
   $("openpage").checked = !!c.open_settings_on_launch;
   $("psens").value = c.pointer_sens; $("psens_o").textContent = c.pointer_sens;
-  $("auto").checked = !!c.auto_activate; $("nat").checked = !!c.native_switch; $("autonat").checked = !!c.auto_native; $("notmode").checked = !!c.notify_mode; $("hooks").checked = !!c.game_hooks; $("rel").checked = !!c.release_on_exit;
+  $("auto").checked = !!c.auto_activate; $("nat").checked = !!c.native_switch; $("autonat").checked = !!c.auto_native; $("notmode").checked = !!c.notify_mode; $("hooks").checked = !!c.game_hooks; $("f12tog").checked = !!c.f12_toggle; $("rel").checked = !!c.release_on_exit;
   $("hzNote").textContent = t("hz_note", {hz: c.effective_hz});
   WHEEL_SLIDERS.forEach(([id, k, u]) => { $(id).value = c[k]; $(id + "_o").textContent = c[k] + u; });
   $("wffb").checked = !!c.wheel_ffb; $("wrev").checked = !!c.wheel_reverse;
@@ -755,6 +769,7 @@ $("nat").onchange = e => call("/api/global", {native_switch: e.target.checked?1:
 $("autonat").onchange = e => call("/api/global", {auto_native: e.target.checked?1:0});
 $("notmode").onchange = e => call("/api/global", {notify_mode: e.target.checked?1:0});
 $("hooks").onchange = e => call("/api/global", {game_hooks: e.target.checked?1:0});
+$("f12tog").onchange = e => call("/api/global", {f12_toggle: e.target.checked?1:0});
 $("rel").onchange = e => call("/api/global", {release_on_exit: e.target.checked?1:0});
 $("autostart").onchange = e => call("/api/autostart", {on: e.target.checked?1:0});
 $("idle").onchange = e => call("/api/global", {idle_exit_min: e.target.value});

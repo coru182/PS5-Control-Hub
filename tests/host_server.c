@@ -65,6 +65,12 @@ static void fake_stick(void *u, int on) { (void)u; rt.stick_mode = on; }
 static void fake_pause(void *u, int on) { (void)u; rt.paused = on; }
 static int retakes = 0;
 static void fake_retake(void *u) { (void)u; ++retakes; }
+static int activations = 0;
+static void fake_activate(void *u) {
+    (void)u; pthread_mutex_lock(&mu); ++activations;
+    snprintf(rt.status, sizeof(rt.status), "active"); rt.vda = 1;
+    pthread_mutex_unlock(&mu);
+}
 static int fake_diag(void *u, char *buf, size_t n) { (void)u; return snprintf(buf, n, "--- system ---\nfirmware: host test\n"); }
 
 int main(int argc, char **argv) {
@@ -99,11 +105,15 @@ int main(int argc, char **argv) {
     if (getenv("KBM_FAKE_GTA6")) {   /* GTA VI in a car with 1:1 aim (run with title PPSA38500) */
         snprintf(rt.gta6, sizeof(rt.gta6), "active"); rt.gta6_vehicle = 1; rt.gta6_class = 0x0a2df1d8; rt.layer = 1;
     }
-    KbmApi api = { &cfg, &rt, NULL, lk, ul, changed, cap_start, cap_cancel, do_stop, fake_autostart, fake_pointer, fake_layer, pdir, fake_retake, fake_diag, fake_stick, fake_pause };
+    if (getenv("KBM_FAKE_STANDBY")) {   /* started by the GTAVI 60 FPS Patch bundle: F12 toggle, no virtual pad yet */
+        snprintf(rt.status, sizeof(rt.status), "standby"); rt.vda = 0; rt.f12_toggle = 1;
+        snprintf(rt.launched_by, sizeof(rt.launched_by), "GTAVI 60 FPS Patch");
+    }
+    KbmApi api = { &cfg, &rt, NULL, lk, ul, changed, cap_start, cap_cancel, do_stop, fake_autostart, fake_pointer, fake_layer, pdir, fake_retake, fake_diag, fake_stick, fake_pause, fake_activate };
     if (kbm_http_start(port, &api) != 0) { perror("kbm_http_start"); return 1; }
     printf("host_server listening on %d\n", port); fflush(stdout);
     while (!stop_flag) usleep(100000);
-    printf("stop requested via API (changes=%d retakes=%d)\n", changes, retakes);
+    printf("stop requested via API (changes=%d retakes=%d activations=%d)\n", changes, retakes, activations);
     kbm_http_stop();
     usleep(700000);
     return 0;

@@ -19,7 +19,7 @@ const char *kbm_query_get(const KbmQuery *q, const char *k);
 typedef struct {
     const char *version;
     int diag;
-    char status[24];        /* waiting | active | native | released | stopped */
+    char status[24];        /* waiting | standby | active | paused | native | released | stopped */
     int vda;                /* virtual DualSense exists */
     int receiver;           /* receiver currently captured by the bridge */
     char title[12];         /* running game title id, "" = none */
@@ -62,6 +62,8 @@ typedef struct {
     int wheel_gas, wheel_brake, wheel_clutch;   /* live: 0..100 */
     int wheel_gear;         /* 0 = N, 1..6, 7 = R */
     int paused;             /* F6: virtual DualSense deleted, a real DualSense plays */
+    int f12_toggle;         /* effective F12 mode this session: 1 = on / off, Shift+F12 quits */
+    char launched_by[32];   /* launcher that asked for this session's mode ("" = none) */
 } KbmRuntime;
 
 typedef struct {
@@ -84,6 +86,7 @@ typedef struct {
     int  (*diag_extra)(void *user, char *buf, size_t n);
     void (*set_stick)(void *user, int on);               /* lock held: GTA VI stick / minigame mode (F7) */
     void (*set_paused)(void *user, int on);              /* lock held: F6, virtual DualSense off */
+    void (*activate)(void *user);                       /* standby / waiting: create the virtual DualSense now (= F12 / F8). lock NOT held */
 } KbmApi;
 
 /* Full state: {"runtime":{...},"config":{...},"keys":[...]}. Takes the lock.

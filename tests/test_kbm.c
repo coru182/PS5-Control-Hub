@@ -168,6 +168,8 @@ static void test_config_roundtrip(void) {
     a.inject_hz = 120;
     a.idle_exit_min = 45;
     a.open_settings_on_launch = 0;
+    assert(a.f12_toggle == 0);
+    a.f12_toggle = 1;
     int n = kbm_config_write(&a, buf, sizeof(buf));
     assert(n > 0);
     kbm_config_defaults(&b);
@@ -178,7 +180,7 @@ static void test_config_roundtrip(void) {
     assert(!strcmp(kbm_config_profile_for(&b, "CUSA00001")->id, "requiem"));
     assert(!strcmp(kbm_config_profile_for(&b, "PPSA77777")->id, "generic"));   /* unknown game -> default */
     assert(kbm_config_effective_hz(&b) == 120);
-    assert(b.idle_exit_min == 45 && b.open_settings_on_launch == 0);
+    assert(b.idle_exit_min == 45 && b.open_settings_on_launch == 0 && b.f12_toggle == 1);
     b.inject_hz = 0; assert(kbm_config_effective_hz(&b) == 250);
     /* reserved and garbage values are refused, values clamped */
     kbm_config_parse(&b, "[profile.re2r]\nkey.reload=F12,NONE\nsens=999\n[global]\ndefault_profile=zzz\n");
@@ -192,6 +194,19 @@ static void test_config_roundtrip(void) {
     FILE *fp = fopen("config_test.json", "w"); fputs(buf, fp); fclose(fp);
     char d[64]; assert(!strcmp(kbm_out_describe(KBM_OUT_LS_DOWN | KBM_BTN_CIRCLE, d, sizeof(d)), "LS_DOWN+CIRCLE"));
     assert(kbm_profile_reset(&a, "requiem") == 0 && kbm_config_profile(&a, "requiem")->sens == 8);
+}
+
+static void test_launch_hint(void) {
+    KbmLaunchHint h;
+    assert(kbm_launch_hint_parse("# GTAVI 60 FPS Patch\r\nf12_toggle = 1\nstandby=1\nfrom=GTAVI 60 FPS Patch\nbogus=7\n", &h) == 3);
+    assert(h.f12_toggle == 1 && h.standby == 1 && !strcmp(h.from, "GTAVI 60 FPS Patch"));
+    assert(kbm_launch_hint_parse("standby=0", &h) == 1 && h.f12_toggle == -1 && h.standby == 0 && !h.from[0]);
+    assert(kbm_launch_hint_parse("", &h) == 0 && h.f12_toggle == -1);
+    assert(kbm_launch_hint_parse(NULL, &h) == 0);
+    /* long / odd values are cut and cleaned, never overflow */
+    char big[400]; memset(big, 'x', sizeof(big)); memcpy(big, "from=", 5); big[sizeof(big) - 1] = 0;
+    assert(kbm_launch_hint_parse(big, &h) == 1 && strlen(h.from) == sizeof(h.from) - 1);
+    assert(kbm_launch_hint_parse("from=a\tb\nf12_toggle=0", &h) == 2 && h.f12_toggle == 0 && !strcmp(h.from, "a?b"));
 }
 
 static void test_title_db(void) {
@@ -851,6 +866,7 @@ int main(void) {
     test_ads_and_pointer();
     test_capture();
     test_config_roundtrip();
+    test_launch_hint();
     test_title_db();
     test_vehicle_layers();
     test_ps_menu();

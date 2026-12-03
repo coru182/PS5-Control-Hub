@@ -41,7 +41,7 @@ Keyboard and mouse in any PS5 game, with no adapter and no PC. A payload for jai
 | F9 | Mouse as cursor / as camera |
 | F10 | In game: measure the game's right-stick dead zone (diagnostics ELF: keyboard/mouse release test) |
 | F11 | Open the settings in the PS5 browser |
-| F12 | Stop the bridge |
+| F12 | Stop the bridge. With *F12 turns keyboard & mouse on and off* (General) or when started by [GTAVI 60 FPS Patch](https://github.com/coru182/GTAVI-60-FPS-Patch): F12 = keyboard & mouse on / off, **Shift+F12** = stop |
 
 ## Requirements
 
@@ -157,6 +157,7 @@ Profiles from other players are welcome (issues or pull requests), ideally with 
 | Wired Xbox controllers (v0.14) | PC tests of detection, Xbox 360 parsing and merging; the Xbox One handshake/mapping is Ghostcontrol's (confirmed by them on PS5). **Not tested on console with the bridge** |
 | Bike and aircraft modes (v0.12) | PC tests. GTA V aircraft fire button and bike brake are uncertain in the sources (notes in `data/profiles/gta5.json`) |
 | GTA VI 1:1 aim and vehicle detection (v0.16) | Hook, cave and vehicle flag tested on GTA VI 01.002.001 by soldsawn in his fork. Our version (collision checks, closed-game guard, vehicle classes) tested on PC against a simulated game process. **Not tested on console by us yet** |
+| F12 on/off mode, standby start from a launcher (v0.20) | PC tests (setting, launch hint parser, web page, API). The F6 delete / re-create path it uses is from v0.18. **Not tested on console yet** |
 | Thrustmaster T300 RS GT / T-GT II, Hori Racing Wheel Apex (v0.19) | PC tests of ids, reports and commands (from hid-tmff2 and the Hori manual). **Not tested on console yet**; other modes record 30 s of reports to the log so they can be added |
 | Logitech G29 / G923 wheel (v0.17) | PC tests of detection, report parsing, steering/pedal shaping and the commands (from the Linux driver, GIMX and lib-g29). **Not tested on console yet**; G29 in the PS4 position: rotation and spring commands are the least certain part |
 | Automatic start with etaHEN | Not tested |

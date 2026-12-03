@@ -73,7 +73,8 @@ static void klog_drain(void) {
         raise ValueError("gc_main.c: controller manager anchor changed")
     replacement = '''    /* KBM v@VERSION@. The DualSense is created only after the USB keyboard and mouse have
      * produced BOTH keyboard and mouse input, or an Xbox controller button press (automatically, or F8 if
-     * auto-activation is off in the settings). -DKBM_DIAG_ONLY=1 never creates
+     * auto-activation is off in the settings). In standby (a launcher's hint, e.g. the GTAVI 60 FPS
+     * Patch bundle) only F12 / F8 creates it. -DKBM_DIAG_ONLY=1 never creates
      * one and exits after 5 minutes. Ghostcontrol's controller manager stays off. */
 #ifndef KBM_DIAG_ONLY
 #define KBM_DIAG_ONLY 0
@@ -95,14 +96,21 @@ static void klog_drain(void) {
     notify(kbm_tr(KBM_TAG ": mueve el mouse, manten W, F10 prueba liberar. F12 sale (5 min)",
                   KBM_TAG ": move the mouse, hold W, F10 = release test. F12 exits (5 min)"));
 #else
-    notify(kbm_tr(KBM_TAG ": mueve el mouse y toca una tecla para activar. F12 sale",
-                  KBM_TAG ": move the mouse and press a key to start. F12 exits"));
+    if (kbm_bridge_standby())
+        notify(kbm_tr(KBM_TAG ": en espera. En el juego: F12 = teclado y mouse si/no, Shift+F12 = salir",
+                      KBM_TAG ": standby. In game: F12 = keyboard & mouse on/off, Shift+F12 = quit"));
+    else if (kbm_bridge_f12_toggle())
+        notify(kbm_tr(KBM_TAG ": mueve el mouse y toca una tecla para activar. F12 = si/no, Shift+F12 sale",
+                      KBM_TAG ": move the mouse and press a key to start. F12 = on/off, Shift+F12 quits"));
+    else
+        notify(kbm_tr(KBM_TAG ": mueve el mouse y toca una tecla para activar. F12 sale",
+                      KBM_TAG ": move the mouse and press a key to start. F12 exits"));
 #endif
 
     int vda_created = 0, ever_activated = 0;
     const char *stop_reason = "unknown";
     for (int tick = 0; ; tick++) {
-        if (kbm_bridge_stop_requested()) { stop_reason = "F12 or web UI"; break; }
+        if (kbm_bridge_stop_requested()) { stop_reason = "F12 / Shift+F12 or web UI"; break; }
         if (KBM_DIAG_ONLY && tick >= KBM_DIAG_TICKS) { stop_reason = "diag 5 min done"; break; }
         uint32_t idle_lim = kbm_bridge_idle_limit_s();
         if (idle_lim && kbm_bridge_idle_seconds() >= idle_lim) {
@@ -131,19 +139,35 @@ static void klog_drain(void) {
                 kbm_bridge_enable_injection();
                 kbm_bridge_set_vda(1);
                 vda_created = 1;
+                int tog = kbm_bridge_f12_toggle();
                 if (!ever_activated) {
                     ever_activated = 1;
-                    notify(kbm_tr(KBM_TAG ": DualSense activo. Ajustes: F11 o http://IP-PS5:8099",
+                    if (tog)
+                        notify(kbm_tr(KBM_TAG ": teclado y mouse activos. F12 = volver al DualSense, F11 = ajustes",
+                                      KBM_TAG ": keyboard & mouse on. F12 = back to your DualSense, F11 = settings"));
+                    else
+                        notify(kbm_tr(KBM_TAG ": DualSense activo. Ajustes: F11 o http://IP-PS5:8099",
                                       KBM_TAG ": DualSense active. Settings: F11 or http://PS5-IP:8099"));
+                } else if (tog) {
+                    notify(kbm_tr(KBM_TAG ": teclado y mouse otra vez (F12 = DualSense)", KBM_TAG ": keyboard & mouse again (F12 = DualSense)"));
                 } else {
                     notify(kbm_tr(KBM_TAG ": DualSense virtual de vuelta", KBM_TAG ": virtual DualSense back"));
                 }
             } else {
                 gp_log("KBM: VDA create failed\\n");
-                if (!ever_activated) break;
-                kbm_bridge_set_paused(1);         /* stay paused: the real DualSense keeps working */
-                notify(kbm_tr(KBM_TAG ": no se pudo volver. Apaga tu DualSense y pulsa F6",
-                                  KBM_TAG ": couldn't come back. Turn your DualSense off and press F6"));
+                int tog = kbm_bridge_f12_toggle();
+                if (!ever_activated && !tog) break;
+                if (!ever_activated) {
+                    kbm_bridge_activation_failed();   /* toggle mode: stay in standby, F12 tries again */
+                    notify(kbm_tr(KBM_TAG ": no se pudo crear el DualSense virtual. Apaga tu DualSense y pulsa F12",
+                                      KBM_TAG ": couldn't create the virtual DualSense. Turn your DualSense off and press F12"));
+                } else {
+                    kbm_bridge_set_paused(1);         /* stay paused: the real DualSense keeps working */
+                    notify(tog ? kbm_tr(KBM_TAG ": no se pudo volver. Apaga tu DualSense y pulsa F12",
+                                        KBM_TAG ": couldn't come back. Turn your DualSense off and press F12")
+                               : kbm_tr(KBM_TAG ": no se pudo volver. Apaga tu DualSense y pulsa F6",
+                                        KBM_TAG ": couldn't come back. Turn your DualSense off and press F6"));
+                }
             }
         }
         if ((tick % 300) == 0)

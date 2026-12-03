@@ -9,7 +9,14 @@ typedef void (*kbm_notify_cb)(const char *fmt, ...);
 int kbm_bridge_start(kbm_inject_cb inject, kbm_notify_cb notify);
 /* True once kb+mouse produced input and (auto_activate or F8). Never in DIAG. */
 int kbm_bridge_activation_requested(void);
-/* F12, /api/stop. */
+/* F12 toggle mode (setting f12_toggle, or a launcher's hint for this session):
+ * F12 = virtual DualSense on / off, Shift+F12 = quit. */
+int kbm_bridge_f12_toggle(void);
+/* Started in standby (launch hint) and not activated yet: no virtual DualSense until F12. */
+int kbm_bridge_standby(void);
+/* The virtual DualSense could not be created: back to waiting (standby in toggle mode). */
+void kbm_bridge_activation_failed(void);
+/* F12 (Shift+F12 in toggle mode), /api/stop. */
 int kbm_bridge_stop_requested(void);
 /* Seconds without keyboard/mouse input while the bridge holds the receiver.
  * Time spent in a native game (receiver handed back) does not count. */

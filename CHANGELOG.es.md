@@ -2,6 +2,14 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.20: modo F12 sí/no y arranque en espera (para el paquete GTAVI 60 FPS Patch)
+
+- **F12 puede prender y apagar teclado y mouse** en vez de cerrar el bridge (opción *F12 prende y apaga teclado y mouse* en General, apagada de fábrica). Con la opción activa: F12 crea el DualSense virtual, F12 otra vez lo borra para que juegue tu DualSense real (el mismo camino que F6) y **Shift+F12** cierra el bridge. El botón de pausa de la página de ajustes muestra F12 en este modo.
+- **Arranque en espera para lanzadores:** un lanzador puede escribir un `/data/ps5-kbm/launch.ini` de un solo uso (`f12_toggle=1`, `standby=1`, `from=<nombre>`) justo antes de arrancar el bridge. El bridge lo lee, lo borra y lo ignora si tiene más de 3 minutos. Solo cambia esa sesión; tus ajustes quedan como estaban. En espera el bridge toma el teclado y el mouse pero no crea el mando virtual hasta que pulses F12 (o F8, o *Usar teclado y mouse* en la página de ajustes), así tu DualSense sigue jugando. Lo usa [GTAVI 60 FPS Patch](https://github.com/coru182/GTAVI-60-FPS-Patch).
+- En el modo F12 sí/no, si el DualSense virtual no se puede crear la primera vez, el bridge ya no se cierra: queda en espera y te dice que apagues tu DualSense y pulses F12 otra vez.
+- Nuevo estado *en espera* e *iniciado por …* en la página de ajustes; `/api/activate` (web) hace lo mismo que F12 en espera.
+- **Todavía no probado en consola.** Lo que hay que mirar es crear el DualSense virtual en medio de un juego (con otros payloads ya cargados): la pausa F6 de v0.18 ya lo borra y lo vuelve a crear de la misma forma.
+
 ## v0.19: Thrustmaster T300 RS GT / T-GT y Hori Racing Wheel Apex
 
 - **Thrustmaster T300 RS (GT Edition) y T-GT II**, con el selector de la base en **PS4** (`044f:b66d`; el modo PC del T-GT II usa el mismo id): se leen con el mismo reporte de volante PlayStation que el G29, y el giro por vehículo y el resorte de centrado usan los comandos propios de Thrustmaster (open, gain, autocenter, rango hasta 1080°) del driver de Linux hid-tmff2.
