@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * PS5 KBM Bridge — configurable keyboard/mouse -> DualSense mapping core.
+ * PS5 Control Hub — configurable keyboard/mouse -> DualSense mapping core.
  * Pure C, no PS5 dependencies (host-tested).
  *
  * Mouse -> right stick is VELOCITY based: counts per millisecond measured over

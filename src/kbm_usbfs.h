@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * PS5 KBM Bridge v0.6 — FreeBSD ugen USB_FS reader for several interrupt-IN
+ * PS5 Control Hub (since v0.6) — FreeBSD ugen USB_FS reader for several interrupt-IN
  * endpoints on ONE device file descriptor.
  *
  * KEY FACT (verified against FreeBSD stable/11 sys/dev/usb/usb_generic.c):

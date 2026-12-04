@@ -2,10 +2,10 @@
 
 **English** · [Español](custom-profiles.es.md)
 
-You can add or replace profiles without rebuilding the bridge. On the settings page (F11, or `http://PS5-IP:8099`), the **Share and import profiles** section has:
+You can add or replace profiles without rebuilding PS5 Control Hub. On the settings page (F11, or `http://PS5-IP:8099`), the **Share and import profiles** section has:
 
 - **Export**: the profile you are editing, as JSON, with its current keys and settings and the games you assigned it to. Download it or copy it.
-- **Import**: paste a profile or pick a `.json` file. The bridge checks it, applies it at once and saves it as `/data/ps5-kbm/profiles/<id>.json`. It is loaded again at every start.
+- **Import**: paste a profile or pick a `.json` file. Control Hub checks it, applies it at once and saves it as `/data/ps5-control-hub/profiles/<id>.json`. It is loaded again at every start.
 - **Delete**: only for imported profiles. If it replaced a built-in profile, the built-in one comes back.
 
 The easiest way to make one: export a similar profile, change it in a text editor, import it.
@@ -43,7 +43,7 @@ The easiest way to make one: export a similar profile, change it in a text edito
 
 PS5 buttons: `CROSS CIRCLE SQUARE TRIANGLE L1 R1 L2 R2 L3 R3 OPTIONS TOUCHPAD PS DPAD_UP DPAD_DOWN DPAD_LEFT DPAD_RIGHT LS_UP LS_DOWN LS_LEFT LS_RIGHT`, plus `MODE_TOGGLE` (on foot ↔ car) and `MODE_CYCLE` (on foot → car → bike → air).
 
-Keys: the names in the key lists on the page (`A`…`Z`, `0`…`9`, `SPACE`, `LSHIFT`, `LCTRL`, `TAB`, `ENTER`, `ESC`, `KP8`, `MOUSE1`…`MOUSE5`, `WHEEL_UP`, `WHEEL_DOWN`…). F8–F12 are reserved by the bridge.
+Keys: the names in the key lists on the page (`A`…`Z`, `0`…`9`, `SPACE`, `LSHIFT`, `LCTRL`, `TAB`, `ENTER`, `ESC`, `KP8`, `MOUSE1`…`MOUSE5`, `WHEEL_UP`, `WHEEL_DOWN`…). F8–F12 are reserved by Control Hub.
 
 Rules:
 

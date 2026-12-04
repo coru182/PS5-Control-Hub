@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * Custom profile files: <dir>/<id>.json (default /data/ps5-kbm/profiles).
+ * Custom profile files: <dir>/<id>.json (default /data/ps5-control-hub/profiles).
  * Used by the bridge and the host test server.
  */
 #pragma once

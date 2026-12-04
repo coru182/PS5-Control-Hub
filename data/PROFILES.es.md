@@ -1,4 +1,4 @@
-# Perfiles incluidos en el bridge
+# Perfiles incluidos en PS5 Control Hub
 
 [English](PROFILES.md)
 

@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * PS5 KBM Bridge — any USB boot-protocol keyboard + mouse (one receiver or two devices)
- * -> configurable mapping -> Ghostcontrol virtual DualSense.
+ * PS5 Control Hub (PS5 KBM Bridge up to v0.20) — USB keyboards and mice, Xbox controllers and
+ * racing wheels -> configurable mapping -> Ghostcontrol virtual DualSense.
  *
  * EXPERIMENTAL. Built as part of Ghostcontrol, not standalone.
  *
  *  - USB: kbm_usbfs (drains the single USB_FS completion queue; v0.6 fix)
  *  - Auto activation: no F8 needed once keyboard AND mouse produced input
- *  - Settings: http://<PS5>:8099, /data/ps5-kbm/config.ini
+ *  - Settings: http://<PS5>:8099, /data/ps5-control-hub/config.ini (copied once from /data/ps5-kbm)
  *  - Running game: sceSystemServiceGetAppIdOfRunningBigApp + GetAppTitleId
  *  - Native titles: receiver handed back with USB_DEVICEENUMERATE, retaken later
  *
@@ -24,6 +24,7 @@
 #include "kbm_pad.h"
 #include "kbm_gta6.h"
 #include "kbm_wheel.h"
+#include "kbm_migrate.h"
 #include "controller_xbox.h"   /* Ghostcontrol: GIP handshake + Xbox One input parsing */
 
 #include <arpa/inet.h>
@@ -50,7 +51,7 @@
 #ifndef KBM_DIAG_ONLY
 #define KBM_DIAG_ONLY 0
 #endif
-#define KBM_VERSION "0.20.2"
+#define KBM_VERSION "0.21"
 
 extern void ghostpad_status_log(const char *fmt, ...);
 #define KLOG(...) ghostpad_status_log("[KBM] " __VA_ARGS__)
@@ -124,16 +125,19 @@ static void focus_probe(int big_app) {
 #define MAX_WORKERS 4      /* up to 3 keyboard/mouse devices + one Xbox controller */
 #define KBM_MAX_KBM_WORKERS 3
 #define KBM_POLL_MS 2
-#define KBM_CFG_DIR  "/data/ps5-kbm"
-#define KBM_CFG_PATH "/data/ps5-kbm/config.ini"
-#define KBM_PROFILES_DIR "/data/ps5-kbm/profiles"
+#define KBM_CFG_DIR  "/data/ps5-control-hub"   /* v0.21; was /data/ps5-kbm (PS5 KBM Bridge) */
+#define KBM_CFG_PATH KBM_CFG_DIR "/config.ini"
+#define KBM_PROFILES_DIR KBM_CFG_DIR "/profiles"
+#define KBM_OLD_CFG_DIR "/data/ps5-kbm"           /* copied to KBM_CFG_DIR on the first v0.21 start */
 /* One-shot hint from a launcher (GTAVI 60 FPS Patch): read at start, then deleted. */
-#define KBM_LAUNCH_HINT "/data/ps5-kbm/launch.ini"
+#define KBM_LAUNCH_HINT KBM_CFG_DIR "/launch.ini"
+#define KBM_OLD_LAUNCH_HINT KBM_OLD_CFG_DIR "/launch.ini"   /* launchers written for v0.20 */
 #define KBM_LAUNCH_HINT_MAX_AGE_S 180
 #define KBM_CAPTURE_TIMEOUT_S 10
 /* etaHEN starts <dir>/<name>.elf at load when <name>.elf.auto_start exists. */
-#define KBM_AUTOSTART_ELF    "/data/etaHEN/payloads/ps5-kbm-bridge.elf"
-#define KBM_AUTOSTART_MARKER "/data/etaHEN/payloads/ps5-kbm-bridge.elf.auto_start"
+#define KBM_AUTOSTART_ELF    "/data/etaHEN/payloads/ps5-control-hub.elf"
+#define KBM_AUTOSTART_MARKER KBM_AUTOSTART_ELF ".auto_start"
+#define KBM_OLD_AUTOSTART_ELF "/data/etaHEN/payloads/ps5-kbm-bridge.elf"   /* PS5 KBM Bridge: to be replaced */
 
 typedef struct {
     int active;
@@ -195,7 +199,7 @@ static volatile int g_injection_enabled = 0;
 /* GTA VI raw aim: the inject thread decides, the USB threads feed mouse deltas */
 static volatile int g_raw_active = 0, g_raw_l2 = 0, g_raw_sens = 8, g_raw_yratio = 100, g_raw_ads = 100, g_raw_invy = 0;
 static volatile uint32_t g_gta6_class = 0;     /* vehicle class the player sits in (0 = none) */
-#define KBM_GTA6_LEARNED "/data/ps5-kbm/gta6_vehicles.txt"
+#define KBM_GTA6_LEARNED KBM_CFG_DIR "/gta6_vehicles.txt"
 static volatile int g_activation_requested = 0;
 /* F12 toggle mode (v0.20): F12 = virtual DualSense on / off, Shift+F12 = quit.
  * g_hint_f12: this session only, from the launch hint (-1 = follow the setting).
@@ -341,12 +345,13 @@ static void load_config(void) {
  * DualSense until F12). The file is deleted once read and ignored when it is old. */
 static void read_launch_hint(void) {
     struct stat st;
-    if (stat(KBM_LAUNCH_HINT, &st) != 0) return;
+    const char *path = KBM_LAUNCH_HINT;
+    if (stat(path, &st) != 0) { path = KBM_OLD_LAUNCH_HINT; if (stat(path, &st) != 0) return; }
     char buf[512];
     ssize_t n = -1;
-    int fd = open(KBM_LAUNCH_HINT, O_RDONLY);
+    int fd = open(path, O_RDONLY);
     if (fd >= 0) { n = read(fd, buf, sizeof(buf) - 1); close(fd); }
-    if (unlink(KBM_LAUNCH_HINT) != 0) KLOG("launch hint: could not delete %s errno=%d\n", KBM_LAUNCH_HINT, errno);
+    if (unlink(path) != 0) KLOG("launch hint: could not delete %s errno=%d\n", path, errno);
     if (n <= 0) return;
     buf[n] = 0;
     long age = (long)(time(NULL) - st.st_mtime);
@@ -481,7 +486,11 @@ static void refresh_autostart(void) {
 static int api_set_autostart(void *u, int on, char *msg, size_t n) {
     (void)u;
     if (!file_exists(KBM_AUTOSTART_ELF)) {
-        snprintf(msg, n, "Primero copia ps5-kbm-bridge.elf a /data/etaHEN/payloads/ por FTP");
+        if (file_exists(KBM_OLD_AUTOSTART_ELF))
+            snprintf(msg, n, "%s", kbm_tr("Cambia ps5-kbm-bridge.elf por ps5-control-hub.elf en /data/etaHEN/payloads/ (FTP)",
+                                          "Replace ps5-kbm-bridge.elf with ps5-control-hub.elf in /data/etaHEN/payloads/ (FTP)"));
+        else snprintf(msg, n, "%s", kbm_tr("Primero copia ps5-control-hub.elf a /data/etaHEN/payloads/ por FTP",
+                                           "First copy ps5-control-hub.elf to /data/etaHEN/payloads/ over FTP"));
         return -1;
     }
     int rc = 0;
@@ -922,12 +931,12 @@ static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uin
         } else if (f8 && !c->f8_was && (g_activation_requested || KBM_DIAG_ONLY) && !g_retake_req) {
             g_retake_req = 1;   /* mouse or keyboard stuck? take both again */
             KLOG("F8 pressed: reconnecting keyboard and mouse\n");
-            NOTIFY("%s", kbm_tr("KBM: reconectando teclado y mouse...", "KBM: reconnecting keyboard and mouse..."));
+            NOTIFY("%s", kbm_tr("Control Hub: reconectando teclado y mouse...", "Control Hub: reconnecting keyboard and mouse..."));
         }
         if (f10 && !c->f10_was && KBM_DIAG_ONLY && !g_diag_release_until) {
             g_diag_release_until = mono_ns() + 20000000000ull;
             KLOG("F10 (diag): RELEASE TEST — handing receiver to the PS5 for 20 s\n");
-            NOTIFY("%s", kbm_tr("KBM diag: teclado/mouse devueltos a la PS5 por 20 s", "KBM diag: keyboard/mouse handed back to the PS5 for 20 s"));
+            NOTIFY("%s", kbm_tr("Control Hub diag: teclado/mouse devueltos a la PS5 por 20 s", "Control Hub diag: keyboard/mouse handed back to the PS5 for 20 s"));
         }
         if (f10 && !c->f10_was && !KBM_DIAG_ONLY) {
             int started = 0;
@@ -940,8 +949,8 @@ static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uin
             pthread_mutex_unlock(&g_lock);
             if (started) {
                 KLOG("F10: dead-zone finder started\n");
-                NOTIFY("%s", kbm_tr("KBM: midiendo la zona muerta. La camara va a girar despacio: hace clic apenas empiece a moverse (Esc cancela)",
-                                    "KBM: measuring the dead zone. The camera will turn slowly: click as soon as it starts moving (Esc cancels)"));
+                NOTIFY("%s", kbm_tr("Control Hub: midiendo la zona muerta. La camara va a girar despacio: hace clic apenas empiece a moverse (Esc cancela)",
+                                    "Control Hub: measuring the dead zone. The camera will turn slowly: click as soon as it starts moving (Esc cancels)"));
             }
         }
         if (f9 && !c->f9_was && !KBM_DIAG_ONLY) {
@@ -1238,10 +1247,10 @@ static void *pad_thread(void *arg) {
         if (first) {
             KLOG("%s controller streaming%s\n", kbm_pad_name(L->type), ds_hint ? " (DualSense off hint shown)" : "");
             if (ds_hint)
-                NOTIFY2("KBM: mando %s conectado. Apaga tu DualSense (boton PS > Accesorios) para que el juego use este mando",
-                        "KBM: %s controller connected. Turn your DualSense off (PS button > Accessories) so the game uses this one",
+                NOTIFY2("Control Hub: mando %s conectado. Apaga tu DualSense (boton PS > Accesorios) para que el juego use este mando",
+                        "Control Hub: %s controller connected. Turn your DualSense off (PS button > Accessories) so the game uses this one",
                         kbm_pad_name(L->type));
-            else NOTIFY2("KBM: mando %s conectado", "KBM: %s controller connected", kbm_pad_name(L->type));
+            else NOTIFY2("Control Hub: mando %s conectado", "Control Hub: %s controller connected", kbm_pad_name(L->type));
         }
         if (logged < 8) {
             ++logged;
@@ -1269,7 +1278,7 @@ done:
     w->pad.type = KBM_PAD_NONE;
     pthread_mutex_unlock(&g_lock);
     if (streaming && !g_stop_requested && !g_retake_req)
-        NOTIFY2("KBM: mando %s desconectado", "KBM: %s controller disconnected", kbm_pad_name(L->type));
+        NOTIFY2("Control Hub: mando %s desconectado", "Control Hub: %s controller disconnected", kbm_pad_name(L->type));
     KLOG("pad worker %d stopped (%u reports)\n", w->idx, (unsigned)g_pad_reports);
     return NULL;
 }
@@ -1429,8 +1438,8 @@ static void *wheel_thread(void *arg) {
         uint32_t key = (uint32_t)w->vid << 16 | w->pid;
         for (int i = 0; i < 8; ++i) if (!g_wheel_captured[i]) { g_wheel_captured[i] = key; break; }
         give_back = 1;
-        NOTIFY2("KBM: volante nuevo (%s): grabando 30 s. Gira a tope a cada lado, pisa cada pedal y aprieta botones",
-                "KBM: new wheel (%s): recording for 30 s. Turn fully each way, press each pedal and some buttons", name);
+        NOTIFY2("Control Hub: volante nuevo (%s): grabando 30 s. Gira a tope a cada lado, pisa cada pedal y aprieta botones",
+                "Control Hub: new wheel (%s): recording for 30 s. Turn fully each way, press each pedal and some buttons", name);
         KLOG("wheel CAPTURE %04x:%04x %s: recording 30 s, then handing it back\n", w->vid, w->pid, name);
         uint8_t last[64]; uint32_t last_len = 0; uint64_t last_t = 0, end = mono_ns() + 30000000000ull;
         unsigned n_logged = 0;
@@ -1455,7 +1464,7 @@ static void *wheel_thread(void *arg) {
             }
         }
         KLOG("wheel CAPTURE done: %u reports logged. Send /data/ghostpad/gc_status.log\n", n_logged);
-        NOTIFY2("KBM: listo (%s). Manda /data/ghostpad/gc_status.log", "KBM: done (%s). Send /data/ghostpad/gc_status.log", name);
+        NOTIFY2("Control Hub: listo (%s). Manda /data/ghostpad/gc_status.log", "Control Hub: done (%s). Send /data/ghostpad/gc_status.log", name);
         goto done;
     }
 
@@ -1574,9 +1583,9 @@ static void *wheel_thread(void *arg) {
         if (first) {
             KLOG("%s streaming%s\n", name, ds_hint ? " (DualSense off hint shown)" : "");
             if (ds_hint)
-                NOTIFY2("KBM: volante %s conectado. Apaga tu DualSense (boton PS > Accesorios) para que el juego use el volante",
-                        "KBM: %s wheel connected. Turn your DualSense off (PS button > Accessories) so the game uses the wheel", name);
-            else NOTIFY2("KBM: volante %s conectado", "KBM: %s wheel connected", name);
+                NOTIFY2("Control Hub: volante %s conectado. Apaga tu DualSense (boton PS > Accesorios) para que el juego use el volante",
+                        "Control Hub: %s wheel connected. Turn your DualSense off (PS button > Accessories) so the game uses the wheel", name);
+            else NOTIFY2("Control Hub: volante %s conectado", "Control Hub: %s wheel connected", name);
         }
         if (raw.buttons && !KBM_DIAG_ONLY && !g_activation_requested && autoa) {
             g_activation_requested = 1;
@@ -1608,7 +1617,7 @@ done:
     w->pad.type = KBM_PAD_NONE;
     pthread_mutex_unlock(&g_lock);
     if (streaming && !g_stop_requested && !g_retake_req)
-        NOTIFY2("KBM: volante %s desconectado", "KBM: %s wheel disconnected", name);
+        NOTIFY2("Control Hub: volante %s desconectado", "Control Hub: %s wheel disconnected", name);
     KLOG("wheel worker %d stopped (%u reports)\n", w->idx, (unsigned)reports);
     return NULL;
 }
@@ -1624,7 +1633,7 @@ static void *scanner_thread(void *unused) {
             if (!busy) {
                 g_diag_release_until = 0;
                 KLOG("F10 (diag): RETAKE — detaching PS5 drivers again\n");
-                NOTIFY("%s", kbm_tr("KBM diag: retomando teclado/mouse", "KBM diag: taking keyboard/mouse back"));
+                NOTIFY("%s", kbm_tr("Control Hub diag: retomando teclado/mouse", "Control Hub diag: taking keyboard/mouse back"));
             }
         }
         if (g_retake_req) {                      /* F8 / web UI: wait until every worker let go */
@@ -1645,8 +1654,8 @@ static void *scanner_thread(void *unused) {
             if (mouse_held) {
                 g_mouse_hint_done = 1;
                 KLOG("mouse silent since take %d (%u keyboard reports, 0 mouse reports)\n", g_take_count, (unsigned)g_kb_since_take);
-                NOTIFY("%s", kbm_tr("KBM: el mouse no manda nada. Si no responde, apreta F8 para reconectar",
-                                    "KBM: no mouse input. If it isn't responding, press F8 to reconnect"));
+                NOTIFY("%s", kbm_tr("Control Hub: el mouse no manda nada. Si no responde, apreta F8 para reconectar",
+                                    "Control Hub: no mouse input. If it isn't responding, press F8 to reconnect"));
             }
         }
         /* which roles are already covered, which devices are already in use */
@@ -1791,8 +1800,8 @@ static void *remote_probe_thread(void *unused) {
         }
     }
     KLOG("REMOTE probe: %d port(s) to watch. Press every Media Remote button now (60 s)\n", nh);
-    NOTIFY("%s", kbm_tr("KBM diag: apreta cada boton del control remoto (60 s). No toques el mando",
-                        "KBM diag: press every Media Remote button (60 s). Don't touch the controller"));
+    NOTIFY("%s", kbm_tr("Control Hub diag: apreta cada boton del control remoto (60 s). No toques el mando",
+                        "Control Hub diag: press every Media Remote button (60 s). Don't touch the controller"));
     int lines = 0;
     uint64_t end = mono_ns() + 60000000000ull;
     while (nh && g_running && !g_stop_requested && mono_ns() < end && lines < 400) {
@@ -1825,7 +1834,7 @@ static void *remote_probe_thread(void *unused) {
     }
     for (int i = 0; i < nh; ++i) if (hs[i].ours) scePadClose(hs[i].h);
     KLOG("REMOTE probe done (%d change lines)\n", lines);
-    NOTIFY("%s", kbm_tr("KBM diag: prueba del control remoto terminada", "KBM diag: Media Remote test finished"));
+    NOTIFY("%s", kbm_tr("Control Hub diag: prueba del control remoto terminada", "Control Hub diag: Media Remote test finished"));
     return NULL;
 }
 #endif
@@ -1904,8 +1913,8 @@ static void *watch_thread(void *unused) {
         if (g_open_settings_req) {
             /* F11: no launcher to close; a running game stays suspended behind the browser */
             g_open_settings_req = 0;
-            NOTIFY("%s", kbm_tr("KBM: abriendo ajustes. Boton PS (tecla Windows) para volver al juego",
-                                "KBM: opening settings. PS button (Windows key) to go back to the game"));
+            NOTIFY("%s", kbm_tr("Control Hub: abriendo ajustes. Boton PS (tecla Windows) para volver al juego",
+                                "Control Hub: opening settings. PS button (Windows key) to go back to the game"));
             open_browser_at = now;
         }
         if (open_browser_at && now >= open_browser_at) {
@@ -1977,17 +1986,17 @@ static void *watch_thread(void *unused) {
         int dirty = g_cfg_dirty;
         pthread_mutex_unlock(&g_lock);
         if (mode_msg >= 0)
-            NOTIFY("%s", mode_msg == KBM_LAYER_VEHICLE ? kbm_tr("KBM: modo vehiculo", "KBM: vehicle mode")
-                       : mode_msg == KBM_LAYER_BIKE ? kbm_tr("KBM: modo bici", "KBM: bike mode")
-                       : mode_msg == KBM_LAYER_AIR ? kbm_tr("KBM: modo aire", "KBM: aircraft mode")
-                                                   : kbm_tr("KBM: modo a pie", "KBM: on-foot mode"));
+            NOTIFY("%s", mode_msg == KBM_LAYER_VEHICLE ? kbm_tr("Control Hub: modo vehiculo", "Control Hub: vehicle mode")
+                       : mode_msg == KBM_LAYER_BIKE ? kbm_tr("Control Hub: modo bici", "Control Hub: bike mode")
+                       : mode_msg == KBM_LAYER_AIR ? kbm_tr("Control Hub: modo aire", "Control Hub: aircraft mode")
+                                                   : kbm_tr("Control Hub: modo a pie", "Control Hub: on-foot mode"));
         if (calib >= 0) {
             KLOG("dead-zone finder: %d -> profile %s deadzone=%d\n", calib, calib_prof, calib_dz);
-            NOTIFY2("KBM: zona muerta = %d (perfil %s). Ajustable en la pagina", "KBM: dead zone = %d (profile %s). Adjustable on the page", calib_dz, calib_prof);
+            NOTIFY2("Control Hub: zona muerta = %d (perfil %s). Ajustable en la pagina", "Control Hub: dead zone = %d (profile %s). Adjustable on the page", calib_dz, calib_prof);
         } else if (calib == -2 || calib == -3) {
             KLOG("dead-zone finder: %s\n", calib == -2 ? "cancelled" : "no click before the end of the ramp");
-            NOTIFY("%s", calib == -2 ? kbm_tr("KBM: medicion cancelada", "KBM: measurement cancelled")
-                                     : kbm_tr("KBM: no hubo clic; la zona muerta no cambio", "KBM: no click; dead zone unchanged"));
+            NOTIFY("%s", calib == -2 ? kbm_tr("Control Hub: medicion cancelada", "Control Hub: measurement cancelled")
+                                     : kbm_tr("Control Hub: no hubo clic; la zona muerta no cambio", "Control Hub: no click; dead zone unchanged"));
         }
 
         if (changed || app != last_app) {
@@ -1996,7 +2005,7 @@ static void *watch_thread(void *unused) {
             last_app = app;
         }
         if (changed && !first) {
-            if (tid[0] && !native) NOTIFY("KBM: %s -> %s%s", game, pname,
+            if (tid[0] && !native) NOTIFY("Control Hub: %s -> %s%s", game, pname,
                                           suggest ? kbm_tr(" (tiene teclado/mouse nativo: F11)", " (supports keyboard/mouse natively: F11)") : "");
         }
         if (KBM_DIAG_ONLY) {
@@ -2004,11 +2013,11 @@ static void *watch_thread(void *unused) {
         } else if (native && g_want_capture) {
             g_want_capture = 0;
             KLOG("native title %s: releasing receiver to the PS5\n", tid);
-            NOTIFY2("KBM: %s usa teclado/mouse nativo. Receptor liberado", "KBM: %s uses native keyboard/mouse. Receiver released", game);
+            NOTIFY2("Control Hub: %s usa teclado/mouse nativo. Receptor liberado", "Control Hub: %s uses native keyboard/mouse. Receiver released", game);
         } else if (!native && !g_want_capture) {
             g_want_capture = 1;
             KLOG("left native title: retaking receiver\n");
-            NOTIFY("%s", kbm_tr("KBM: retomando teclado/mouse", "KBM: taking keyboard/mouse back"));
+            NOTIFY("%s", kbm_tr("Control Hub: retomando teclado/mouse", "Control Hub: taking keyboard/mouse back"));
         }
         pthread_mutex_lock(&g_lock);
         refresh_status_locked();
@@ -2017,25 +2026,25 @@ static void *watch_thread(void *unused) {
         if (g_pointer_notify >= 0) {
             int on = g_pointer_notify;
             g_pointer_notify = -1;
-            if (on) NOTIFY("%s", kbm_tr("KBM: modo puntero (mouse = cursor). F9 o boton PS para volver",
-                                        "KBM: pointer mode (mouse = cursor). F9 or PS button to go back"));
-            else NOTIFY("%s", kbm_tr("KBM: mouse = camara", "KBM: mouse = camera"));
+            if (on) NOTIFY("%s", kbm_tr("Control Hub: modo puntero (mouse = cursor). F9 o boton PS para volver",
+                                        "Control Hub: pointer mode (mouse = cursor). F9 or PS button to go back"));
+            else NOTIFY("%s", kbm_tr("Control Hub: mouse = camara", "Control Hub: mouse = camera"));
         }
         if (g_pause_notify >= 0) {
             int on = g_pause_notify;
             g_pause_notify = -1;
             if (on && f12_toggle_on())
-                NOTIFY("%s", kbm_tr("KBM: teclado y mouse apagados, juega con tu DualSense. F12 = teclado y mouse otra vez",
-                                    "KBM: keyboard & mouse off, play with your DualSense. F12 = keyboard & mouse again"));
-            else if (on) NOTIFY("%s", kbm_tr("KBM: DualSense virtual apagado. Usa tu DualSense; F6 para volver (apaga antes el DualSense)",
-                                        "KBM: virtual DualSense off. Use your DualSense; F6 to come back (turn the DualSense off first)"));
+                NOTIFY("%s", kbm_tr("Control Hub: teclado y mouse apagados, juega con tu DualSense. F12 = teclado y mouse otra vez",
+                                    "Control Hub: keyboard & mouse off, play with your DualSense. F12 = keyboard & mouse again"));
+            else if (on) NOTIFY("%s", kbm_tr("Control Hub: DualSense virtual apagado. Usa tu DualSense; F6 para volver (apaga antes el DualSense)",
+                                        "Control Hub: virtual DualSense off. Use your DualSense; F6 to come back (turn the DualSense off first)"));
         }
         if (g_stick_notify >= 0) {
             int on = g_stick_notify;
             g_stick_notify = -1;
-            if (on) NOTIFY("%s", kbm_tr("KBM: modo stick (mouse = stick derecho, WASD = stick izquierdo) para minijuegos. F7 para volver",
-                                        "KBM: stick mode (mouse = right stick, WASD = left stick) for minigames. F7 to go back"));
-            else NOTIFY("%s", kbm_tr("KBM: punteria 1:1 del mouse de nuevo", "KBM: 1:1 mouse aim again"));
+            if (on) NOTIFY("%s", kbm_tr("Control Hub: modo stick (mouse = stick derecho, WASD = stick izquierdo) para minijuegos. F7 para volver",
+                                        "Control Hub: stick mode (mouse = right stick, WASD = left stick) for minigames. F7 to go back"));
+            else NOTIFY("%s", kbm_tr("Control Hub: punteria 1:1 del mouse de nuevo", "Control Hub: 1:1 mouse aim again"));
         }
         {   /* GTA VI extras: say once per game session what happened */
             static int said_on, said_blocked, said_unsup;
@@ -2046,16 +2055,16 @@ static void *watch_thread(void *unused) {
             if (!st[0] || !strcmp(st, "off")) said_on = said_blocked = said_unsup = 0;
             else if (!strcmp(st, "active") && !said_on) {
                 said_on = 1;
-                NOTIFY("%s", kbm_tr("KBM GTA VI: punteria 1:1 del mouse y deteccion de vehiculos activas. F7 = modo stick para minijuegos",
-                                    "KBM GTA VI: 1:1 mouse aim and vehicle detection on. F7 = stick mode for minigames"));
+                NOTIFY("%s", kbm_tr("Control Hub GTA VI: punteria 1:1 del mouse y deteccion de vehiculos activas. F7 = modo stick para minijuegos",
+                                    "Control Hub GTA VI: 1:1 mouse aim and vehicle detection on. F7 = stick mode for minigames"));
             } else if (!strcmp(st, "blocked") && !said_blocked) {
                 said_blocked = 1;
-                NOTIFY("%s", kbm_tr("KBM GTA VI: otro parche usa esa memoria (VI-Patch \"No clothing\"?): punteria 1:1 apagada, deteccion de vehiculos activa",
-                                    "KBM GTA VI: another patch uses that memory (VI-Patch \"No clothing\"?): 1:1 aim off, vehicle detection on"));
+                NOTIFY("%s", kbm_tr("Control Hub GTA VI: otro parche usa esa memoria (VI-Patch \"No clothing\"?): punteria 1:1 apagada, deteccion de vehiculos activa",
+                                    "Control Hub GTA VI: another patch uses that memory (VI-Patch \"No clothing\"?): 1:1 aim off, vehicle detection on"));
             } else if (!strcmp(st, "unsupported") && !said_unsup) {
                 said_unsup = 1;
-                NOTIFY("%s", kbm_tr("KBM GTA VI: version del juego no soportada (hace falta 01.002.001): camara normal con el mouse",
-                                    "KBM GTA VI: game version not supported (needs 01.002.001): normal mouse camera"));
+                NOTIFY("%s", kbm_tr("Control Hub GTA VI: version del juego no soportada (hace falta 01.002.001): camara normal con el mouse",
+                                    "Control Hub GTA VI: game version not supported (needs 01.002.001): normal mouse camera"));
             }
         }
         gta6_save_learned_if_dirty(KBM_GTA6_LEARNED);
@@ -2103,6 +2112,12 @@ int kbm_bridge_start(kbm_inject_cb inject, kbm_notify_cb notify) {
     memset(&g_rt, 0, sizeof(g_rt));
     g_rt.version = KBM_VERSION;
     g_rt.diag = KBM_DIAG_ONLY;
+    {
+        char mmsg[256];
+        if (kbm_migrate_settings(KBM_OLD_CFG_DIR, KBM_CFG_DIR, mmsg, sizeof(mmsg)) != 0 || mmsg[0]) KLOG("%s\n", mmsg);
+        if (file_exists(KBM_OLD_AUTOSTART_ELF) && !file_exists(KBM_AUTOSTART_ELF))
+            KLOG("etaHEN: %s is from PS5 KBM Bridge; replace it with ps5-control-hub.elf\n", KBM_OLD_AUTOSTART_ELF);
+    }
     load_config();
     read_launch_hint();
     {
@@ -2136,8 +2151,8 @@ int kbm_bridge_start(kbm_inject_cb inject, kbm_notify_cb notify) {
     if (kbm_http_start(KBM_HTTP_PORT, &g_api) != 0) {
         int e = errno;
         KLOG("settings server :%d failed errno=%d: another bridge is probably running; exiting\n", KBM_HTTP_PORT, e);
-        NOTIFY("%s", kbm_tr("KBM: ya hay un bridge corriendo (ajustes en http://IP-PS5:8099)",
-                            "KBM: a bridge is already running (settings at http://PS5-IP:8099)"));
+        NOTIFY("%s", kbm_tr("Control Hub: ya esta corriendo (ajustes en http://IP-PS5:8099)",
+                            "Control Hub: already running (settings at http://PS5-IP:8099)"));
         g_running = 0;
         return -5;
     }

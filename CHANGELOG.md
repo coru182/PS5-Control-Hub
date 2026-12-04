@@ -2,6 +2,16 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## v0.21: PS5 KBM Bridge is now PS5 Control Hub
+
+- **New name.** It handles keyboards and mice, Xbox controllers and racing wheels now, so it's called **PS5 Control Hub**. The GitHub repo moved to [coru182/PS5-Control-Hub](https://github.com/coru182/PS5-Control-Hub); old links redirect.
+- **New icon:** keyboard, mouse, controller and wheel around one hub. Same title ID (PPSA51258), so the new icon app replaces the old one.
+- **Your settings come along:** on the first start, Control Hub copies your settings and profiles from `/data/ps5-kbm` to `/data/ps5-control-hub`. Nothing is moved, deleted or overwritten; the old folder stays as a backup. A `launch.ini` that a launcher leaves in the old folder is still read.
+- **New file names:** `ps5-control-hub-vXXX.elf`, `ps5-control-hub-diag-vXXX.elf`, `PS5-Control-Hub-vX.Y.zip`, and `ps5-control-hub.elf` for etaHEN. If the old `ps5-kbm-bridge.elf` is still in `/data/etaHEN/payloads/`, the log and the auto-start switch on the settings page say to replace it.
+- Notifications start with *Control Hub*. The settings page shows the new name, and its device tile reads *Controller or wheel (USB)*.
+- **New README:** what you can plug in, six steps to get it running, and what to do when something doesn't work. Building, adding a profile and the full test list moved to [docs/building.md](docs/building.md) and [docs/tested.md](docs/tested.md).
+- PC test of the settings copy (fresh install, copy, `launch.ini` left out, a second start copies nothing). **Not tested on console yet.**
+
 ## v0.20.2: turn the DualSense off for a wheel or controller
 
 - A tester found why his wheel did nothing in the game, on v0.19 too: his real DualSense was on. While it's on, the game listens to it and not to the virtual DualSense that carries the wheel. With it off, the wheel works.

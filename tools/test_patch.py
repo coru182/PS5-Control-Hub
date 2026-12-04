@@ -30,7 +30,7 @@ assert patched.index('kbm_bridge_activation_requested()') < patched.index('creat
 assert 'kbm_bridge_shutdown()' in patched
 assert 'controller_manager_thread(' not in patched
 mk = patched_makefile(makefile)
-assert 'TARGET   ?= ps5-kbm-bridge.elf' in mk
+assert 'TARGET   ?= ps5-control-hub.elf' in mk
 assert '$(KBM_CFLAGS)' in mk and 'kbm_usbfs.c' in mk
 assert '#if KBM_DIAG_ONLY' in patched
 assert '!KBM_DIAG_ONLY && !vda_created' in patched

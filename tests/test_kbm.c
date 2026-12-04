@@ -11,6 +11,9 @@
 #include "../src/kbm_pad.h"
 #include "../src/kbm_gta6.h"
 #include "../src/kbm_wheel.h"
+#include "../src/kbm_migrate.h"
+#include <sys/stat.h>
+#include <unistd.h>
 int gta6_test_learned(uint32_t vt);
 
 #define MS(x) ((uint64_t)(x) * 1000000ull)
@@ -890,6 +893,41 @@ static void test_logitech_wheel(void) {
     assert(kbm_wheel_cmd_native_switch(&id, two, &rid) == 0);
 }
 
+
+/* v0.21: PS5 KBM Bridge's /data/ps5-kbm is copied once to /data/ps5-control-hub */
+static void put_text(const char *path, const char *text) { FILE *f = fopen(path, "w"); assert(f); fputs(text, f); fclose(f); }
+static int get_text(const char *path, char *buf, size_t n) {
+    FILE *f = fopen(path, "r"); if (!f) return 0;
+    size_t r = fread(buf, 1, n - 1, f); buf[r] = 0; fclose(f); return 1;
+}
+static void test_settings_move(void) {
+    char root[] = "/tmp/kbm_migrate_XXXXXX";
+    assert(mkdtemp(root));
+    char od[300], nd[300], p[400], buf[64], msg[512];
+    struct stat st;
+    snprintf(od, sizeof od, "%s/ps5-kbm", root);
+    snprintf(nd, sizeof nd, "%s/ps5-control-hub", root);
+    assert(kbm_migrate_settings(od, nd, msg, sizeof msg) == 0 && !msg[0] && stat(nd, &st) != 0);   /* fresh install */
+    assert(mkdir(od, 0755) == 0);
+    snprintf(p, sizeof p, "%s/config.ini", od); put_text(p, "sens=7\n");
+    snprintf(p, sizeof p, "%s/gta6_vehicles.txt", od); put_text(p, "0a38d858 car\n");
+    snprintf(p, sizeof p, "%s/launch.ini", od); put_text(p, "standby=1\n");
+    snprintf(p, sizeof p, "%s/profiles", od); assert(mkdir(p, 0755) == 0);
+    snprintf(p, sizeof p, "%s/profiles/mine.json", od); put_text(p, "{\"id\":\"mine\"}");
+    snprintf(p, sizeof p, "%s/profiles/other.json", od); put_text(p, "{}");
+    assert(kbm_migrate_settings(od, nd, msg, sizeof msg) == 4);
+    assert(strstr(msg, "4 file(s)") && !strstr(msg, "could not"));
+    snprintf(p, sizeof p, "%s/config.ini", nd); assert(get_text(p, buf, sizeof buf) && !strcmp(buf, "sens=7\n"));
+    snprintf(p, sizeof p, "%s/gta6_vehicles.txt", nd); assert(get_text(p, buf, sizeof buf) && !strcmp(buf, "0a38d858 car\n"));
+    snprintf(p, sizeof p, "%s/profiles/mine.json", nd); assert(get_text(p, buf, sizeof buf) && !strcmp(buf, "{\"id\":\"mine\"}"));
+    snprintf(p, sizeof p, "%s/launch.ini", nd); assert(stat(p, &st) != 0);        /* the one-shot hint stays behind */
+    snprintf(p, sizeof p, "%s/config.ini", od); assert(stat(p, &st) == 0);         /* copied, not moved */
+    put_text(p, "sens=1\n");                                                      /* once moved, never again */
+    assert(kbm_migrate_settings(od, nd, msg, sizeof msg) == 0);
+    snprintf(p, sizeof p, "%s/config.ini", nd); assert(get_text(p, buf, sizeof buf) && !strcmp(buf, "sens=7\n"));
+    char cmd[400]; snprintf(cmd, sizeof cmd, "rm -rf '%s'", root); assert(system(cmd) == 0);
+}
+
 int main(void) {
     test_keys();
     test_re2r_defaults();
@@ -908,6 +946,7 @@ int main(void) {
     test_xbox_pad();
     test_two_devices();
     test_logitech_wheel();
-    puts("PASS: keys, RE2R/Requiem defaults, combos, wheel, rate-independent mouse, capture, config INI/JSON, title DB + auto profile, vehicle layers, PS5 menu profile, stick shaping + dead-zone finder, HID parser, custom profiles import/export, Xbox pads, two keyboard/mouse devices, Logitech wheel");
+    test_settings_move();
+    puts("PASS: keys, RE2R/Requiem defaults, combos, wheel, rate-independent mouse, capture, config INI/JSON, title DB + auto profile, vehicle layers, PS5 menu profile, stick shaping + dead-zone finder, HID parser, custom profiles import/export, Xbox pads, two keyboard/mouse devices, Logitech wheel, settings folder move");
     return 0;
 }

@@ -8,7 +8,12 @@ import re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-REPO = "https://github.com/coru182/PS5-KBM-Bridge"
+REPO = "https://github.com/coru182/PS5-Control-Hub"
+
+
+def renamed(ver):
+    """PS5 KBM Bridge became PS5 Control Hub in v0.21 (file names too)."""
+    return tuple(int(x) for x in ver[1:].split(".")) >= (0, 21)
 
 
 def sections(path):
@@ -39,9 +44,13 @@ def notes(ver, en, es):
                   "\n".join(s["body"]).strip(), ""]
     parts += ["---", "",
               "**Files / Archivos**", "",
-              f"- `PS5-KBM-Bridge-{ver}.zip` (if attached / si está): everything below + install notes / todo lo de abajo + instrucciones.",
-              f"- `ps5-kbm-bridge-{tag}.elf`: the bridge / el bridge (elfldr, port/puerto 9021).",
-              f"- `ps5-kbm-diag-{tag}.elf`: diagnostics, never creates the virtual controller / diagnóstico, nunca crea el mando virtual.",
+              *(([f"- `PS5-Control-Hub-{ver}.zip`: everything below, the home-screen icon and install notes / todo lo de abajo, el ícono y las instrucciones.",
+                  f"- `ps5-control-hub-{tag}.elf`: PS5 Control Hub (elfldr, port/puerto 9021).",
+                  f"- `ps5-control-hub-diag-{tag}.elf`: diagnostics, never creates the virtual controller / diagnóstico, nunca crea el mando virtual."])
+                if renamed(ver) else
+                [f"- `PS5-KBM-Bridge-{ver}.zip` (if attached / si está): everything below + install notes / todo lo de abajo + instrucciones.",
+                 f"- `ps5-kbm-bridge-{tag}.elf`: the bridge / el bridge (elfldr, port/puerto 9021).",
+                 f"- `ps5-kbm-diag-{tag}.elf`: diagnostics, never creates the virtual controller / diagnóstico, nunca crea el mando virtual."]),
               "",
               f"Install / Instalación: [README]({REPO}/blob/{ver}/README.md) · [Español]({REPO}/blob/{ver}/README.es.md). "
               "Experimental, offline play only / experimental, solo para jugar offline."]

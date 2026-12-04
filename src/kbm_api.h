@@ -42,7 +42,7 @@ typedef struct {
     char cap_profile[KBM_ID_LEN], cap_action[KBM_ID_LEN];
     int cap_slot;
     char cap_result[64];    /* "R", or "timeout"/"cancelled" */
-    int autostart_avail;    /* /data/etaHEN/payloads/ps5-kbm-bridge.elf exists */
+    int autostart_avail;    /* /data/etaHEN/payloads/ps5-control-hub.elf exists */
     int autostart_on;       /* ...and its .auto_start marker exists */
     int etahen;             /* /data/etaHEN exists (autostart only applies to etaHEN) */
     int pointer_mode;       /* mouse drives the PS5 browser cursor */

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Overlay PS5 KBM Bridge v0.8 on the srbraboo Ghostcontrol v5 sources.
+"""Overlay PS5 Control Hub (formerly PS5 KBM Bridge) on the srbraboo Ghostcontrol v5 sources.
 
 No GitHub writes. Patch only a local clone. Fails closed if upstream layout differs.
 The upstream repository (and third-party source) remain under GPL-3.0-or-later.
@@ -16,7 +16,7 @@ FILE_NAMES = ["hid_boot.c", "hid_boot.h", "kbm_engine.c", "kbm_engine.h",
               "kbm_usbfs.c", "kbm_usbfs.h", "kbm_keys.c", "kbm_keys.h",
               "kbm_config.c", "kbm_config.h", "kbm_builtin_gen.c", "kbm_builtin_gen.h", "kbm_api.c", "kbm_api.h",
               "kbm_http.c", "kbm_http.h", "kbm_webui_gen.h",
-              "kbm_bridge.c", "kbm_bridge.h", "kbm_custom.c", "kbm_profiles_io.c", "kbm_profiles_io.h", "kbm_pad.c", "kbm_pad.h", "kbm_wheel.c", "kbm_wheel.h", "kbm_gta6.c", "kbm_gta6.h"]
+              "kbm_bridge.c", "kbm_bridge.h", "kbm_custom.c", "kbm_profiles_io.c", "kbm_profiles_io.h", "kbm_pad.c", "kbm_pad.h", "kbm_wheel.c", "kbm_wheel.h", "kbm_gta6.c", "kbm_gta6.h", "kbm_migrate.c", "kbm_migrate.h"]
 
 
 def replace_once(text: str, old: str, new: str, filename: str) -> str:
@@ -42,7 +42,7 @@ def patched_ghost_main(main: str) -> str:
                         '#include "controller_xbox.h"\n#include "kbm_bridge.h"',
                         'gc_main.c')
     marker = '/* ── ugen detection ───────────────────────────────────────────────────── */'
-    callback = '''/* PS5-KBM-Bridge integration: one virtual DualSense, two USB HID inputs. */
+    callback = '''/* PS5 Control Hub integration: one virtual DualSense fed by USB keyboards, mice, controllers and wheels. */
 static void kbm_forward(const ScePadData *pad) { inject_pad(0, pad); }
 /* Before creating the virtual DualSense again (F6), forget device ids queued from the
  * kernel log by the previous one, so the new one isn't mistaken for the old (soldsawn). */
@@ -80,10 +80,10 @@ static void klog_drain(void) {
 #define KBM_DIAG_ONLY 0
 #endif
 #if KBM_DIAG_ONLY
-#define KBM_TAG "KBM v@VERSION@ DIAG"
+#define KBM_TAG "Control Hub v@VERSION@ DIAG"
 #define KBM_DIAG_TICKS 1500      /* 5 min @ 200 ms */
 #else
-#define KBM_TAG "KBM v@VERSION@"
+#define KBM_TAG "Control Hub v@VERSION@"
 #define KBM_DIAG_TICKS 0
 #endif
 /* Optional idle exit (web UI: General). Default 0 = never: when etaHEN
@@ -195,12 +195,12 @@ static void klog_drain(void) {
 
 def patched_makefile(mk: str) -> str:
     mk = replace_once(mk, 'TARGET   := ghost-control-xbox-ps5.elf',
-                      'TARGET   ?= ps5-kbm-bridge.elf', 'Makefile')
+                      'TARGET   ?= ps5-control-hub.elf', 'Makefile')
     mk = replace_once(mk, 'CFLAGS  += -D__PROSPERO__',
                       'CFLAGS  += $(KBM_CFLAGS) -D__PROSPERO__', 'Makefile')
     mk = replace_once(mk,
             'SRC := gc_main.c shellui_pad.c usb_helpers.c controller_nintendo.c controller_xbox.c',
-            'SRC := gc_main.c shellui_pad.c usb_helpers.c controller_nintendo.c controller_xbox.c kbm_engine.c hid_boot.c kbm_usbfs.c kbm_keys.c kbm_config.c kbm_builtin_gen.c kbm_api.c kbm_http.c kbm_bridge.c kbm_custom.c kbm_profiles_io.c kbm_pad.c kbm_wheel.c kbm_gta6.c',
+            'SRC := gc_main.c shellui_pad.c usb_helpers.c controller_nintendo.c controller_xbox.c kbm_engine.c hid_boot.c kbm_usbfs.c kbm_keys.c kbm_config.c kbm_builtin_gen.c kbm_api.c kbm_http.c kbm_bridge.c kbm_custom.c kbm_profiles_io.c kbm_pad.c kbm_wheel.c kbm_gta6.c kbm_migrate.c',
             'Makefile')
     mk = replace_once(mk, 'LDFLAGS += -lScePad -lSceUserService',
                       'LDFLAGS += -lScePad -lSceUserService -lSceSystemService', 'Makefile')

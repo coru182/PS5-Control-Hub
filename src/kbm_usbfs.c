@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * PS5 KBM Bridge v0.6 — see kbm_usbfs.h for the USB_FS_COMPLETE semantics.
+ * PS5 Control Hub (since v0.6) — see kbm_usbfs.h for the USB_FS_COMPLETE semantics.
  */
 #include "kbm_usbfs.h"
 

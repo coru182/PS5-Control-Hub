@@ -2,10 +2,10 @@
 
 [English](custom-profiles.md) · **Español**
 
-Podés agregar o reemplazar perfiles sin recompilar el bridge. En la página de ajustes (F11, o `http://IP-DE-LA-PS5:8099`), la sección **Compartir e importar perfiles** tiene:
+Podés agregar o reemplazar perfiles sin recompilar PS5 Control Hub. En la página de ajustes (F11, o `http://IP-DE-LA-PS5:8099`), la sección **Compartir e importar perfiles** tiene:
 
 - **Exportar**: el perfil que estás editando, en JSON, con sus teclas y ajustes actuales y los juegos a los que se lo asignaste. Descargalo o copialo.
-- **Importar**: pegá un perfil o elegí un archivo `.json`. El bridge lo valida, lo aplica al instante y lo guarda como `/data/ps5-kbm/profiles/<id>.json`. Se vuelve a cargar en cada arranque.
+- **Importar**: pegá un perfil o elegí un archivo `.json`. Control Hub lo valida, lo aplica al instante y lo guarda como `/data/ps5-control-hub/profiles/<id>.json`. Se vuelve a cargar en cada arranque.
 - **Borrar**: solo para perfiles importados. Si reemplazaba uno de fábrica, vuelve el de fábrica.
 
 Lo más fácil para hacer uno: exportá un perfil parecido, cambialo en un editor de texto e importalo.
@@ -43,7 +43,7 @@ Lo más fácil para hacer uno: exportá un perfil parecido, cambialo en un edito
 
 Botones de PS5: `CROSS CIRCLE SQUARE TRIANGLE L1 R1 L2 R2 L3 R3 OPTIONS TOUCHPAD PS DPAD_UP DPAD_DOWN DPAD_LEFT DPAD_RIGHT LS_UP LS_DOWN LS_LEFT LS_RIGHT`, más `MODE_TOGGLE` (a pie ↔ auto) y `MODE_CYCLE` (a pie → auto → bici → aire).
 
-Teclas: los nombres de las listas de teclas de la página (`A`…`Z`, `0`…`9`, `SPACE`, `LSHIFT`, `LCTRL`, `TAB`, `ENTER`, `ESC`, `KP8`, `MOUSE1`…`MOUSE5`, `WHEEL_UP`, `WHEEL_DOWN`…). F8–F12 están reservadas por el bridge.
+Teclas: los nombres de las listas de teclas de la página (`A`…`Z`, `0`…`9`, `SPACE`, `LSHIFT`, `LCTRL`, `TAB`, `ENTER`, `ESC`, `KP8`, `MOUSE1`…`MOUSE5`, `WHEEL_UP`, `WHEEL_DOWN`…). F8–F12 están reservadas por Control Hub.
 
 Reglas:
 

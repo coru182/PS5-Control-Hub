@@ -115,7 +115,7 @@ const PORT = 18111, OUT = process.argv[2] || '.';
         if (await page.$eval('#pcur', e => e.textContent.includes('mío'))) throw new Error('deleted profile still selected');
         // diagnostics + reconnect
         await page.click('#btnDiag'); await page.waitForTimeout(400);
-        if (!(await page.$eval('#diagText', e => e.value.startsWith('=== PS5 KBM Bridge diagnostics ===')))) throw new Error('diagnostics');
+        if (!(await page.$eval('#diagText', e => e.value.startsWith('=== PS5 Control Hub diagnostics ===')))) throw new Error('diagnostics');
         await page.click('#retakeBtn'); await page.waitForTimeout(400);
         if (!(await page.$eval('#toast', e => e.textContent.includes('Reconectando')))) throw new Error('reconnect toast');
         await page.screenshot({ path: `${OUT}/ui_desktop_after.png`, fullPage: true });

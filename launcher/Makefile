@@ -1,4 +1,4 @@
-# PS5 KBM Bridge launcher — native ShadowMountPlus title (PPSA51258).
+# PS5 Control Hub launcher — native ShadowMountPlus title (PPSA51258).
 # Build tooling: BlackBearReloaded's ps5-native-app-boilerplate, as vendored by
 # ScreenTester5 (Marice). GPL-3.0-or-later. See THIRD_PARTY_NOTICES.md.
 #
@@ -11,7 +11,7 @@ SHELL := /bin/bash
 export PATH := $(HOME)/.local/bin:$(PATH)
 
 TITLE_ID ?= PPSA51258
-APP_NAME ?= PS5 KBM Bridge
+APP_NAME ?= PS5 Control Hub
 APP_CATEGORY ?= media
 APP_DEFINITIONS ?=
 APP_INCLUDE_PATHS ?=
@@ -25,8 +25,8 @@ APP_SOURCE_DIR ?=
 APP_PARAM ?=
 APP_SCE_SYS ?=
 APP_ASSETS ?=
-# the bridge payload rides inside the app: /app0/ps5-kbm-bridge.elf
-APP_ROOT_FILES ?= ps5-kbm-bridge.elf
+# the Control Hub payload rides inside the app: /app0/ps5-control-hub.elf
+APP_ROOT_FILES ?= ps5-control-hub.elf
 CONTENT_SUFFIX ?=
 BUILD_JOBS ?= $(shell nproc 2>/dev/null || echo 2)
 USE_CCACHE ?= 0
@@ -51,7 +51,7 @@ $(RUNTIME): $(RUNTIME_INPUTS)
 	@bash tools/rebuild-libc.sh
 
 app: $(RUNTIME)
-	@test -f ps5-kbm-bridge.elf || { echo "Falta ps5-kbm-bridge.elf: copia aqui out/ps5-kbm-bridge-v0XX.elf con ese nombre" >&2; exit 2; }
+	@test -f ps5-control-hub.elf || { echo "Falta ps5-control-hub.elf: copia aqui out/ps5-control-hub-v0XX.elf con ese nombre" >&2; exit 2; }
 	@bash tools/build.sh Folder
 	@echo "Listo: dist/$(TITLE_ID)/  -> copiar a /data/homebrew/$(TITLE_ID)/ en la PS5"
 

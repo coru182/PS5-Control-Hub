@@ -11,7 +11,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-REPO="coru182/PS5-KBM-Bridge"
+REPO="coru182/PS5-Control-Hub"   # was PS5-KBM-Bridge; these old releases keep their old file names
 SRC="${1:-/mnt/c/Users/Public/PS5}"
 NOTES="$ROOT/out/release-notes"
 DRY="${DRY_RUN:-0}"        # DRY_RUN=1: only show what it would do

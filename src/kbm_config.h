@@ -41,7 +41,7 @@ typedef struct {
     int curve;            /* 0..100 small-movement boost (0 = linear) */
     int ads_pct;          /* sensitivity % while aiming (L2 held) */
     int builtin;          /* index into KBM_BUILTIN, -1 = custom profile that adds a new id */
-    int custom;           /* loaded from /data/ps5-kbm/profiles/<id>.json */
+    int custom;           /* loaded from /data/ps5-control-hub/profiles/<id>.json */
     uint8_t kind;         /* 0 game, 1 template, 2 PS5 menu */
     uint8_t conf, native, mouse_dpad;
     const char *tmpl, *notes, *tips, *tips_en;
@@ -115,7 +115,7 @@ int kbm_lang_from_system(int id);
 
 void kbm_config_defaults(KbmConfig *c);
 
-/* One-shot launch hint (/data/ps5-kbm/launch.ini) written by a launcher right before it starts the
+/* One-shot launch hint (/data/ps5-control-hub/launch.ini; /data/ps5-kbm/launch.ini also read) written by a launcher right before it starts the
  * bridge, e.g. the GTAVI 60 FPS Patch bundle: "f12_toggle=1", "standby=1", "from=<name>". It only
  * changes this session (never saved). Unknown keys are ignored. Returns how many keys it understood. */
 typedef struct {

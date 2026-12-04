@@ -41,7 +41,7 @@ try:
     assert "custom profiles loaded: 0" in srv.stdout.readline()
     assert "listening" in srv.stdout.readline()
     s, h, body = get("/")
-    assert s == 200 and b"PS5 KBM Bridge" in body and h["Access-Control-Allow-Origin"] == "*"
+    assert s == 200 and b"PS5 Control Hub" in body and h["Access-Control-Allow-Origin"] == "*"
     s, st = api("/api/state")
     assert s == 200 and st["runtime"]["title"] == "PPSA04289" and len(st["config"]["profiles"]) >= 7
     assert st["runtime"]["title_name"].lower() == "resident evil 2" and st["runtime"]["title_source"] == "game"
@@ -207,7 +207,7 @@ try:
     assert api("/api/retake")[1]["ok"]
     s, h, raw = get("/api/diag")
     rep = raw.decode()
-    assert s == 200 and h["Content-Type"].startswith("text/plain") and rep.startswith("=== PS5 KBM Bridge diagnostics ===")
+    assert s == 200 and h["Content-Type"].startswith("text/plain") and rep.startswith("=== PS5 Control Hub diagnostics ===")
     assert "--- config.ini ---" in rep and "[global]" in rep and "my_game (new, 6 actions) PPSA04289" in rep and "firmware: host test" in rep
     # robustness: garbage requests must not kill the server
     import socket

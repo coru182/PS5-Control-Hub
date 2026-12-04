@@ -2,6 +2,16 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.21: PS5 KBM Bridge ahora es PS5 Control Hub
+
+- **Nombre nuevo.** Ahora maneja teclados y mouse, mandos de Xbox y volantes, así que se llama **PS5 Control Hub**. El repo de GitHub pasó a [coru182/PS5-Control-Hub](https://github.com/coru182/PS5-Control-Hub); los links viejos redirigen.
+- **Ícono nuevo:** teclado, mouse, mando y volante alrededor de un hub. Mismo Title ID (PPSA51258), así que la app nueva reemplaza a la vieja.
+- **Tus ajustes vienen con vos:** la primera vez que arranca, Control Hub copia tus ajustes y perfiles de `/data/ps5-kbm` a `/data/ps5-control-hub`. No mueve, borra ni pisa nada; la carpeta vieja queda como respaldo. Un `launch.ini` que un lanzador deje en la carpeta vieja se sigue leyendo.
+- **Nombres de archivo nuevos:** `ps5-control-hub-vXXX.elf`, `ps5-control-hub-diag-vXXX.elf`, `PS5-Control-Hub-vX.Y.zip`, y `ps5-control-hub.elf` para etaHEN. Si el `ps5-kbm-bridge.elf` viejo sigue en `/data/etaHEN/payloads/`, el log y el interruptor de autoarranque de la página de ajustes avisan que hay que reemplazarlo.
+- Las notificaciones empiezan con *Control Hub*. La página de ajustes muestra el nombre nuevo y su recuadro de dispositivos dice *Mando o volante (USB)*.
+- **README nuevo:** qué podés conectar, seis pasos para ponerlo en marcha y qué hacer si algo no anda. Cómo compilarlo, agregar un perfil y la lista completa de pruebas pasaron a [docs/building.es.md](docs/building.es.md) y [docs/tested.es.md](docs/tested.es.md).
+- Prueba en PC de la copia de ajustes (instalación nueva, copia, `launch.ini` afuera, un segundo arranque no copia nada). **Todavía sin probar en consola.**
+
 ## v0.20.2: apagar el DualSense para usar un volante o un mando
 
 - Un tester encontró por qué su volante no hacía nada en el juego, también en v0.19: su DualSense estaba prendido. Mientras está prendido, el juego le hace caso a él y no al DualSense virtual que lleva el volante. Con el DualSense apagado, el volante funciona.

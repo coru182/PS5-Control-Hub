@@ -344,7 +344,7 @@ int kbm_api_import(KbmApi *api, const char *body, size_t len, char *out, size_t 
 int kbm_api_diag(KbmApi *api, char *buf, size_t n) {
     KbmJson j; kbm_json_init(&j, buf, n);
     api->lock(api->user);
-    kbm_json_fmt(&j, "=== PS5 KBM Bridge diagnostics ===\nversion: %s%s\n"
+    kbm_json_fmt(&j, "=== PS5 Control Hub diagnostics ===\nversion: %s%s\n"
                  "This report has no keystrokes. It has your settings, game Title IDs and the bridge log: look it over before posting it.\n\n--- runtime ---\n",
                  api->rt->version ? api->rt->version : "?", api->rt->diag ? " (diagnostics ELF)" : "");
     rt_json(&j, api->rt);

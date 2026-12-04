@@ -10,8 +10,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Bridge version / Versión del bridge
-      placeholder: v0.13
+      label: Control Hub version / Versión de Control Hub
+      placeholder: v0.21
     validations:
       required: true
   - type: input
@@ -24,8 +24,8 @@ body:
   - type: input
     id: devices
     attributes:
-      label: Keyboard and mouse / Teclado y mouse
-      description: Model, or the `matched USB vvvv:pppp` line from the log / Modelo, o la línea `matched USB vvvv:pppp` del log
+      label: Devices / Dispositivos
+      description: Keyboard, mouse, controller or wheel model, or the `matched USB vvvv:pppp` line from the log / Modelo de teclado, mouse, mando o volante, o la línea `matched USB vvvv:pppp` del log
       placeholder: Logitech MK270 (046d:c534), one receiver
   - type: input
     id: game

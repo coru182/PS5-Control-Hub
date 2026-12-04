@@ -54,7 +54,7 @@ static void cap_cancel(void *u) { (void)u; }
 static void do_stop(void *u) { (void)u; stop_flag = 1; }
 static int fake_autostart(void *u, int on, char *msg, size_t n) {
     (void)u;
-    if (!rt.autostart_avail) { snprintf(msg, n, "Primero copia ps5-kbm-bridge.elf a /data/etaHEN/payloads/ por FTP"); return -1; }
+    if (!rt.autostart_avail) { snprintf(msg, n, "Primero copia ps5-control-hub.elf a /data/etaHEN/payloads/ por FTP"); return -1; }
     pthread_mutex_lock(&mu); rt.autostart_on = on; pthread_mutex_unlock(&mu);
     return 0;
 }
@@ -81,7 +81,7 @@ int main(int argc, char **argv) {
     const char *pdir = getenv("KBM_PROFILES_DIR");   /* custom profile files (tests use a temp dir) */
     if (pdir) printf("custom profiles loaded: %d\n", kbm_profiles_load_dir(&cfg, pdir, NULL, NULL));
     memset(&rt, 0, sizeof(rt));
-    rt.version = "0.9-host";
+    rt.version = getenv("KBM_FAKE_VERSION") ? getenv("KBM_FAKE_VERSION") : "0.9-host";   /* README screenshots */
     {   /* simulated PS5 system language: KBM_SYS_LANG=en|es (default es) */
         const char *sl = getenv("KBM_SYS_LANG");
         rt.sys_lang = (sl && !strcmp(sl, "en")) ? KBM_LANG_EN : (sl && !strcmp(sl, "none")) ? KBM_LANG_AUTO : KBM_LANG_ES;

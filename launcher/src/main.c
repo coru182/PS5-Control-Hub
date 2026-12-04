@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * PS5 KBM Bridge — home-screen launcher (ShadowMountPlus title PPSA51258).
+ * PS5 Control Hub — home-screen launcher (ShadowMountPlus title PPSA51258).
  *
- * Does one thing: hands /app0/ps5-kbm-bridge.elf to the ELF loader that is
+ * Does one thing: hands /app0/ps5-control-hub.elf to the ELF loader that is
  * already running on the console (elfldr, 127.0.0.1:9021) — exactly what you
  * would otherwise do by hand from the PC — and shows a notification.
  * The bridge closes this launcher by itself a moment later (it sees this
@@ -22,7 +22,7 @@
 
 int sceKernelSendNotificationRequest(int unk0, void *req, size_t size, int unk1);
 
-#define ELF_PATH      "/app0/ps5-kbm-bridge.elf"
+#define ELF_PATH      "/app0/ps5-control-hub.elf"
 #define ELFLDR_PORT   9021
 #define BRIDGE_PORT   8099
 #define MAX_ELF       (4u * 1024u * 1024u)
@@ -91,18 +91,18 @@ int main(int argc, char **argv) {
     int fd = connect_local(BRIDGE_PORT);
     if (fd >= 0) {
         close(fd);
-        notify("PS5 KBM Bridge: abriendo ajustes / opening settings...");
+        notify("PS5 Control Hub: abriendo ajustes / opening settings...");
     } else {
         long n = read_elf();
         if (n < 0) {
-            notify("PS5 KBM Bridge: falta / missing ps5-kbm-bridge.elf");
+            notify("PS5 Control Hub: falta / missing ps5-control-hub.elf");
         } else if ((fd = connect_local(ELFLDR_PORT)) < 0) {
-            notify("PS5 KBM Bridge: elfldr no responde / not responding (9021)");
+            notify("PS5 Control Hub: elfldr no responde / not responding (9021)");
         } else {
             int bad = send_all(fd, g_elf, n);
             close(fd);
-            notify(bad ? "PS5 KBM Bridge: fallo el envio / send to elfldr failed"
-                       : "PS5 KBM Bridge: iniciado / started");
+            notify(bad ? "PS5 Control Hub: fallo el envio / send to elfldr failed"
+                       : "PS5 Control Hub: iniciado / started");
         }
     }
     /* The bridge closes this title (sceSystemServiceKillApp). If anything went

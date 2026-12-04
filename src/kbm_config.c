@@ -464,7 +464,7 @@ int kbm_config_write(const KbmConfig *c, char *buf, size_t n) {
     Out o = { buf, n, 0, 0 };
     if (!n) return -1;
     buf[0] = 0;
-    outf(&o, "# PS5 KBM Bridge config (v2). Editable from http://<PS5-IP>:8099\n"
+    outf(&o, "# PS5 Control Hub config (v2). Editable from http://<PS5-IP>:8099\n"
              "# Only profiles you changed are stored; the rest come built into the bridge.\n");
     outf(&o, "[global]\ninject_hz=%d\nauto_activate=%d\nrelease_on_exit=%d\nnative_switch=%d\nauto_native=%d\nidle_exit_min=%d\nopen_settings_on_launch=%d\npointer_sens=%d\nlang=%s\nnotify_mode=%d\ngame_hooks=%d\nf12_toggle=%d\nwheel_ffb=%d\nwheel_spring=%d\nwheel_car=%d\nwheel_bike=%d\nwheel_air=%d\nwheel_adz=%d\nwheel_pedal_adz=%d\nwheel_reverse=%d\ndefault_profile=%s\n\n",
          c->inject_hz, c->auto_activate, c->release_on_exit, c->native_switch, c->auto_native, c->idle_exit_min, c->open_settings_on_launch, c->pointer_sens, kbm_lang_code(c->lang), c->notify_mode, c->game_hooks, c->f12_toggle,

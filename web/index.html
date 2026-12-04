@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PS5 KBM Bridge</title>
+<title>PS5 Control Hub</title>
 <style>
 :root{
   --bg:#0d1016;--panel:#151a23;--panel2:#1b2230;--line:#263043;--text:#e8edf5;--dim:#8d99ad;
@@ -93,7 +93,7 @@ td.out{color:var(--dim);font-size:13px;white-space:nowrap}
 <body>
 <header>
   <span class="dot" id="dot"></span>
-  <h1>PS5 KBM Bridge</h1>
+  <h1>PS5 Control Hub</h1>
   <span class="ver" id="ver"></span>
   <span class="ps5hint" data-i18n="ps5hint"></span>
 </header>
@@ -245,7 +245,7 @@ let S = null, sel = null, lastCfg = "", busy = false, showOther = false, showLis
 const STR = {
 es: {
   ps5hint:"Para salir: botón PS (o tecla Windows)",
-  offline:"No hay conexión con el bridge. ¿Está corriendo en la PS5 y estás en la misma red?",
+  offline:"No hay conexión con Control Hub. ¿Está corriendo en la PS5 y estás en la misma red?",
   h_status:"Estado", h_game:"Juego actual", h_profile:"Perfil", h_binds:"Asignación de teclas", h_general:"General", h_titles:"Juegos recordados",
   editing:"Perfil que estás editando (no cambia el del juego):",
   btn_default:"Usar como perfil por defecto (juegos que no reconozco)", btn_reset:"Restaurar teclas de fábrica",
@@ -259,7 +259,7 @@ es: {
   opt_rel:"Al salir (F12, o Shift+F12 en el modo de F12 si/no), devolver el teclado/mouse a la PS5",
   opt_autostart:"Iniciar automáticamente al cargar etaHEN",
   opt_notmode:"Avisar con una notificación al pasar de a pie a vehículo (GTA)",
-  opt_f12tog:"F12 prende y apaga teclado y mouse (vuelves a tu DualSense sin cerrar el bridge). Shift+F12 cierra el bridge",
+  opt_f12tog:"F12 prende y apaga teclado y mouse (vuelves a tu DualSense sin cerrar Control Hub). Shift+F12 cierra Control Hub",
   st_standby:"En espera: pulsa F12 en el juego para usar teclado y mouse", st_paused12:"Teclado y mouse apagados: juega con tu DualSense (F12 para volver)",
   act_btn:"Usar teclado y mouse", launched_by:"iniciado por {who}",
   opt_hooks:"GTA VI 01.002.001: puntería 1:1 del mouse (escribe un pequeño parche en la cámara del juego mientras juegas). La detección de vehículos solo lee memoria y queda siempre activa",
@@ -277,18 +277,18 @@ es: {
   raw_note:"GTA VI con puntería 1:1: Sensibilidad, Vertical y Apuntando se aplican directo a la cámara; Suavizado, Zona muerta y Curva solo cuentan en modo stick (F7) o si la versión del juego es otra.",
   psens:"Velocidad del cursor y del mouse en el menú",
   ptr_help:"Modo puntero: el mouse mueve el cursor del navegador de la PS5 (clic izq. = ✕, clic der. = ○, rueda = scroll). Se activa solo al abrir esta página desde el ícono o con <b>F11</b> (también en medio de un juego) y se desactiva con el botón PS, al abrir un juego o con F9.",
-  opt_openpage:"Al abrir el ícono \"PS5 KBM Bridge\", mostrar esta página en la PS5",
+  opt_openpage:"Al abrir el ícono \"PS5 Control Hub\", mostrar esta página en la PS5",
   idle_label:"Apagar si no se usa", idle_0:"Nunca (recomendado con autoarranque)", idle_15:"Después de 15 min", idle_30:"Después de 30 min", idle_60:"Después de 60 min",
-  saved_at:"Ajustes guardados en la PS5: /data/ps5-kbm/config.ini", btn_stop:"Detener bridge",
+  saved_at:"Ajustes guardados en la PS5: /data/ps5-control-hub/config.ini", btn_stop:"Detener Control Hub",
   st_waiting:"Esperando teclado y mouse", st_paused:"En pausa: juega con tu DualSense (F6 para volver)", pause_on:"Usar un DualSense real", pause_off:"Volver a teclado y mouse", st_active:"Activo", st_native:"Juego nativo: teclado/mouse en la PS5", st_released:"Teclado y mouse devueltos a la PS5", st_stopped:"Detenido", st_diag:"Diagnóstico (sin mando virtual)",
   k_status:"Estado", k_game:"Juego", k_profile:"Perfil en uso", k_receiver:"Teclado y mouse", k_vda:"Mando virtual", k_inject:"Inyección", k_lat:"Latencia p50 / p95", k_reports:"Reportes 5 s (tecl./mouse)", k_mouse:"Mouse",
-  v_menu:"Ninguno (menú)", v_native:"Nativo", v_rx_bridge:"Tomado por el bridge", v_rx_ps5:"En la PS5", v_connected:"Conectado", v_no:"No", v_cursor:"Cursor (modo puntero)", v_camera:"Cámara", v_dpad:"Mueve la cruceta (menú)",
+  v_menu:"Ninguno (menú)", v_native:"Nativo", v_rx_bridge:"Tomado por Control Hub", v_rx_ps5:"En la PS5", v_connected:"Conectado", v_no:"No", v_cursor:"Cursor (modo puntero)", v_camera:"Cámara", v_dpad:"Mueve la cruceta (menú)",
   ptr_to_cam:"Usar mouse como cámara", ptr_to_cur:"Usar mouse como cursor",
   no_game:"No hay ningún juego abierto: estás en el menú de la PS5 y se usa el perfil «Menú de la PS5» (WASD/flechas o mover el mouse = cruceta, Enter/F/E/clic = ✕, Esc/clic der. = ○, Espacio = Options). Cuando abras un juego lo reconozco por su Title ID y le aplico su perfil.",
   edit_menu:"Editar el perfil del menú", src_menu:"Menú de la PS5", g_menu:"Menú de la PS5",
   unknown_game:"Juego no reconocido", t_auto:"Automático: ", t_native:"Nativo (teclado/mouse del juego)", t_other:"Otro juego…", t_hide:"Ocultar lista", t_games_az:"Perfiles de juegos (A–Z)",
-  sug_native:"Según la base de datos, la versión de PS5 de este juego <b>soporta teclado y mouse</b>. Si preferís usar ese soporte, tocá <b>Nativo</b>: el bridge le devuelve el teclado y el mouse al juego mientras esté abierto.",
-  game_help:"Lo que elijas se recuerda para este juego y se aplica al instante. \"Automático\" usa el perfil que trae el bridge para este juego.",
+  sug_native:"Según la base de datos, la versión de PS5 de este juego <b>soporta teclado y mouse</b>. Si preferís usar ese soporte, tocá <b>Nativo</b>: Control Hub le devuelve el teclado y el mouse al juego mientras esté abierto.",
+  game_help:"Lo que elijas se recuerda para este juego y se aplica al instante. \"Automático\" usa el perfil que trae Control Hub para este juego.",
   use_in:"Usar este perfil en ",
   src_game:"Perfil de este juego (teclas de la versión de PC)", src_template:"Plantilla por género (el juego no tiene perfil propio todavía)",
   src_default:"Juego no reconocido: usa el perfil por defecto ★", src_rule:"Elegido por vos para este juego", src_native:"Nativo: el juego recibe el teclado y el mouse",
@@ -300,11 +300,11 @@ es: {
   k_mode:"Modo", v_foot:"A pie", v_vehicle:"En vehículo", v_bike:"En bici", v_air:"En el aire", mode_help:"(F: a pie ↔ vehículo al subir/bajar; B cambia de modo; o estos botones)", lay_2:"Siempre", lay_0:"A pie", lay_1:"En vehículo", lay_3:"En bici", lay_4:"En el aire",
   layers_help:"Este perfil tiene teclas distintas según el modo. F (subir/bajar) pasa de a pie a vehículo y vuelve; B cambia de modo (en GTA: a pie → auto → bici → aire).",
   g_inuse:"En uso ahora", g_templates:"Plantillas", g_games:"Juegos (A–Z)", legend:"★ = perfil por defecto para juegos que no reconozco · • = modificado por vos · ✎ = importado (personalizado)",
-  h_help:"¿Algo no anda?", help_text:"Probá primero <b>Reconectar teclado y mouse</b> (F8). Si sigue, exportá el diagnóstico y adjuntalo en un <a href=\"https://github.com/coru182/PS5-KBM-Bridge/issues/new/choose\" target=\"_blank\" rel=\"noopener\">reporte en GitHub</a>. No incluye las teclas que apretás; sí tus ajustes, los Title ID de tus juegos y el log del bridge.",
+  h_help:"¿Algo no anda?", help_text:"Probá primero <b>Reconectar teclado y mouse</b> (F8). Si sigue, exportá el diagnóstico y adjuntalo en un <a href=\"https://github.com/coru182/PS5-Control-Hub/issues/new/choose\" target=\"_blank\" rel=\"noopener\">reporte en GitHub</a>. No incluye las teclas que apretás; sí tus ajustes, los Title ID de tus juegos y el log de Control Hub.",
   btn_diag:"Exportar diagnóstico", btn_dl_txt:"Descargar .txt",
-  k_pad:"Mando Xbox (USB)",
+  k_pad:"Mando o volante (USB)",
   retake:"Reconectar teclado y mouse", retake_help:"Si el mouse o el teclado dejaron de responder: los suelta y los vuelve a tomar", retake_ok:"Reconectando teclado y mouse…",
-  h_share:"Compartir e importar perfiles", share_help:"Exportá un perfil para guardarlo o pasárselo a otro jugador, o importá uno (archivo .json o texto pegado). Los perfiles importados se guardan en la PS5 (/data/ps5-kbm/profiles) y no hace falta recompilar nada.",
+  h_share:"Compartir e importar perfiles", share_help:"Exportá un perfil para guardarlo o pasárselo a otro jugador, o importá uno (archivo .json o texto pegado). Los perfiles importados se guardan en la PS5 (/data/ps5-control-hub/profiles) y no hace falta recompilar nada.",
   btn_export:"Exportar «{n}»", btn_dl:"Descargar .json", btn_copy:"Copiar", copied:"Copiado", import_h:"Importar un perfil", import_ph:"Pegá acá el JSON del perfil…",
   btn_import:"Importar", imported:"Perfil importado: {n}", import_empty:"Pegá un perfil o elegí un archivo .json",
   btn_del_custom:"Borrar este perfil importado", btn_del_override:"Quitar mi versión importada (volver a la de fábrica)", confirm_del:"¿Borrar el perfil importado «{n}»?",
@@ -312,19 +312,19 @@ es: {
   notes:"Notas de la investigación de teclas (en inglés)",
   s_sens:"Sensibilidad", s_yratio:"Vertical (% de X)", s_ads:"Sensibilidad al apuntar (ADS)", s_smooth:"Suavizado", s_dz:"Zona muerta del juego (F10 la mide)", s_curve:"Impulso a movimientos chicos",
   feel_h:"¿Se siente pesado o con retraso?", feel_game:"Para este juego: ",
-  feel_gen:"Casi siempre es el juego, no el bridge: ignora los movimientos chicos del stick (zona muerta) y acelera la cámara de a poco. 1) En el juego bajá la zona muerta del stick derecho y subí la aceleración de cámara (o poné la curva en Lineal). 2) Adentro del juego apretá F10: la cámara gira despacio y hacés clic apenas se mueve; eso guarda la zona muerta en este perfil. 3) Si todavía cuesta apuntar fino, subí «Impulso a movimientos chicos».", invert:"Invertir eje vertical",
+  feel_gen:"Casi siempre es el juego, no Control Hub: ignora los movimientos chicos del stick (zona muerta) y acelera la cámara de a poco. 1) En el juego bajá la zona muerta del stick derecho y subí la aceleración de cámara (o poné la curva en Lineal). 2) Adentro del juego apretá F10: la cámara gira despacio y hacés clic apenas se mueve; eso guarda la zona muerta en este perfil. 3) Si todavía cuesta apuntar fino, subí «Impulso a movimientos chicos».", invert:"Invertir eje vertical",
   capture:"Capturar", pick:"Elegir tecla", none:"(ninguna)",
   as_on:"Activado: etaHEN lo arranca solo cada vez que lo cargás.", as_avail:"El ELF ya está en /data/etaHEN/payloads/. Marcá la casilla para que arranque solo.",
-  as_missing:"Para activarlo, copiá ps5-kbm-bridge.elf (sin número de versión) a /data/etaHEN/payloads/ por FTP.",
+  as_missing:"Para activarlo, copiá ps5-control-hub.elf (sin número de versión) a /data/etaHEN/payloads/ por FTP. Si ahí hay un ps5-kbm-bridge.elf viejo, borralo.",
   hz_note:"En uso: {hz} Hz. El mouse se convierte por velocidad, así que la sensación es la misma a cualquier frecuencia; más Hz solo baja la latencia.",
   forget:"Olvidar", no_titles:"Todavía no cambiaste el perfil de ningún juego. Cada juego usa su perfil automático (o la plantilla de su género; los que no reconozco, el perfil por defecto ★).",
-  err:"Error: ", moved:"Esa tecla estaba en «{a}»; se la saqué de ahí", noconn:"Sin conexión con el bridge", press_now:"Apretá la tecla nueva en el teclado de la PS5",
+  err:"Error: ", moved:"Esa tecla estaba en «{a}»; se la saqué de ahí", noconn:"Sin conexión con Control Hub", press_now:"Apretá la tecla nueva en el teclado de la PS5",
   cap_timeout:"No se apretó ninguna tecla (10 s)", cap_cancel:"Captura cancelada", cap_ok:"Asignada: ",
-  confirm_reset:"¿Restaurar las teclas y ajustes de fábrica de este perfil?", confirm_stop:"¿Detener el bridge? Se borra el mando virtual."
+  confirm_reset:"¿Restaurar las teclas y ajustes de fábrica de este perfil?", confirm_stop:"¿Detener Control Hub? Se borra el mando virtual."
 },
 en: {
   ps5hint:"To leave: PS button (or Windows key)",
-  offline:"No connection to the bridge. Is it running on the PS5, and are you on the same network?",
+  offline:"No connection to Control Hub. Is it running on the PS5, and are you on the same network?",
   h_status:"Status", h_game:"Current game", h_profile:"Profile", h_binds:"Key bindings", h_general:"General", h_titles:"Remembered games",
   editing:"Profile you are editing (doesn't change the game's profile):",
   btn_default:"Use as default profile (games I don't recognise)", btn_reset:"Restore factory keys",
@@ -338,7 +338,7 @@ en: {
   opt_rel:"On exit (F12, or Shift+F12 in F12 on/off mode), hand the keyboard/mouse back to the PS5",
   opt_autostart:"Start automatically when etaHEN loads",
   opt_notmode:"Show a notification when switching between on foot and vehicle (GTA)",
-  opt_f12tog:"F12 turns keyboard & mouse on and off (back to your DualSense without closing the bridge). Shift+F12 closes the bridge",
+  opt_f12tog:"F12 turns keyboard & mouse on and off (back to your DualSense without closing Control Hub). Shift+F12 closes Control Hub",
   st_standby:"Standby: press F12 in game to use keyboard & mouse", st_paused12:"Keyboard & mouse off: play with your DualSense (F12 to come back)",
   act_btn:"Use keyboard & mouse", launched_by:"started by {who}",
   opt_hooks:"GTA VI 01.002.001: 1:1 mouse aim (writes a small patch into the game's camera while you play). Vehicle detection only reads memory and is always on",
@@ -356,18 +356,18 @@ en: {
   raw_note:"GTA VI with 1:1 aim: Sensitivity, Vertical and Aiming apply straight to the camera; Smoothing, Dead zone and Curve only count in stick mode (F7) or on another game version.",
   psens:"Cursor and menu mouse speed",
   ptr_help:"Pointer mode: the mouse moves the PS5 browser cursor (left click = ✕, right click = ○, wheel = scroll). It turns on when you open this page from the icon or with <b>F11</b> (also in the middle of a game) and turns off with the PS button, when a game opens, or with F9.",
-  opt_openpage:"When opening the \"PS5 KBM Bridge\" icon, show this page on the PS5",
+  opt_openpage:"When opening the \"PS5 Control Hub\" icon, show this page on the PS5",
   idle_label:"Turn off when idle", idle_0:"Never (recommended with autostart)", idle_15:"After 15 min", idle_30:"After 30 min", idle_60:"After 60 min",
-  saved_at:"Settings saved on the PS5: /data/ps5-kbm/config.ini", btn_stop:"Stop bridge",
+  saved_at:"Settings saved on the PS5: /data/ps5-control-hub/config.ini", btn_stop:"Stop Control Hub",
   st_waiting:"Waiting for keyboard and mouse", st_paused:"Paused: play with your DualSense (F6 to come back)", pause_on:"Use a real DualSense", pause_off:"Back to keyboard and mouse", st_active:"Active", st_native:"Native game: keyboard/mouse on the PS5", st_released:"Keyboard and mouse handed back to the PS5", st_stopped:"Stopped", st_diag:"Diagnostics (no virtual controller)",
   k_status:"Status", k_game:"Game", k_profile:"Profile in use", k_receiver:"Keyboard and mouse", k_vda:"Virtual controller", k_inject:"Injection", k_lat:"Latency p50 / p95", k_reports:"Reports 5 s (kbd/mouse)", k_mouse:"Mouse",
-  v_menu:"None (menu)", v_native:"Native", v_rx_bridge:"Held by the bridge", v_rx_ps5:"On the PS5", v_connected:"Connected", v_no:"No", v_cursor:"Cursor (pointer mode)", v_camera:"Camera", v_dpad:"Moves the D-pad (menu)",
+  v_menu:"None (menu)", v_native:"Native", v_rx_bridge:"Held by Control Hub", v_rx_ps5:"On the PS5", v_connected:"Connected", v_no:"No", v_cursor:"Cursor (pointer mode)", v_camera:"Camera", v_dpad:"Moves the D-pad (menu)",
   ptr_to_cam:"Use mouse as camera", ptr_to_cur:"Use mouse as cursor",
   no_game:"No game is open: you're in the PS5 menu and the \"PS5 menu\" profile is in use (WASD/arrows or moving the mouse = D-pad, Enter/F/E/click = ✕, Esc/right click = ○, Space = Options). When you open a game, I recognise it by its Title ID and apply its profile.",
   edit_menu:"Edit the menu profile", src_menu:"PS5 menu", g_menu:"PS5 menu",
   unknown_game:"Unrecognised game", t_auto:"Automatic: ", t_native:"Native (game's own keyboard/mouse)", t_other:"Other game…", t_hide:"Hide list", t_games_az:"Game profiles (A–Z)",
-  sug_native:"According to the database, the PS5 version of this game <b>supports keyboard and mouse</b>. If you'd rather use that, tap <b>Native</b>: the bridge hands the keyboard and mouse to the game while it is open.",
-  game_help:"Your choice is remembered for this game and applied right away. \"Automatic\" uses the profile the bridge ships for this game.",
+  sug_native:"According to the database, the PS5 version of this game <b>supports keyboard and mouse</b>. If you'd rather use that, tap <b>Native</b>: Control Hub hands the keyboard and mouse to the game while it is open.",
+  game_help:"Your choice is remembered for this game and applied right away. \"Automatic\" uses the profile Control Hub ships for this game.",
   use_in:"Use this profile in ",
   src_game:"This game's profile (PC version keys)", src_template:"Genre template (this game has no profile of its own yet)",
   src_default:"Unrecognised game: using the default profile ★", src_rule:"Chosen by you for this game", src_native:"Native: the game gets the keyboard and mouse",
@@ -379,11 +379,11 @@ en: {
   k_mode:"Mode", v_foot:"On foot", v_vehicle:"In vehicle", v_bike:"On a bike", v_air:"In the air", mode_help:"(F: on foot ↔ vehicle when you get in/out; B changes mode; or these buttons)", lay_2:"Always", lay_0:"On foot", lay_1:"In vehicle", lay_3:"On a bike", lay_4:"In the air",
   layers_help:"This profile has different keys per mode. F (enter/exit) goes from on foot to vehicle and back; B changes mode (GTA: foot → car → bike → air).",
   g_inuse:"In use now", g_templates:"Templates", g_games:"Games (A–Z)", legend:"★ = default profile for games I don't recognise · • = changed by you · ✎ = imported (custom)",
-  h_help:"Something not working?", help_text:"First try <b>Reconnect keyboard and mouse</b> (F8). If it persists, export the diagnostics and attach them to a <a href=\"https://github.com/coru182/PS5-KBM-Bridge/issues/new/choose\" target=\"_blank\" rel=\"noopener\">GitHub issue</a>. It doesn't include the keys you press; it does include your settings, your games' Title IDs and the bridge log.",
+  h_help:"Something not working?", help_text:"First try <b>Reconnect keyboard and mouse</b> (F8). If it persists, export the diagnostics and attach them to a <a href=\"https://github.com/coru182/PS5-Control-Hub/issues/new/choose\" target=\"_blank\" rel=\"noopener\">GitHub issue</a>. It doesn't include the keys you press; it does include your settings, your games' Title IDs and the Control Hub log.",
   btn_diag:"Export diagnostics", btn_dl_txt:"Download .txt",
-  k_pad:"Xbox controller (USB)",
+  k_pad:"Controller or wheel (USB)",
   retake:"Reconnect keyboard and mouse", retake_help:"If the mouse or keyboard stopped responding: lets go of them and takes them again", retake_ok:"Reconnecting keyboard and mouse…",
-  h_share:"Share and import profiles", share_help:"Export a profile to keep it or give it to another player, or import one (a .json file or pasted text). Imported profiles are saved on the PS5 (/data/ps5-kbm/profiles); nothing needs rebuilding.",
+  h_share:"Share and import profiles", share_help:"Export a profile to keep it or give it to another player, or import one (a .json file or pasted text). Imported profiles are saved on the PS5 (/data/ps5-control-hub/profiles); nothing needs rebuilding.",
   btn_export:"Export “{n}”", btn_dl:"Download .json", btn_copy:"Copy", copied:"Copied", import_h:"Import a profile", import_ph:"Paste the profile JSON here…",
   btn_import:"Import", imported:"Profile imported: {n}", import_empty:"Paste a profile or pick a .json file",
   btn_del_custom:"Delete this imported profile", btn_del_override:"Remove my imported version (back to factory)", confirm_del:"Delete the imported profile “{n}”?",
@@ -391,15 +391,15 @@ en: {
   notes:"Key research notes",
   s_sens:"Sensitivity", s_yratio:"Vertical (% of X)", s_ads:"Aiming sensitivity (ADS)", s_smooth:"Smoothing", s_dz:"Game dead zone (F10 measures it)", s_curve:"Small-movement boost",
   feel_h:"Feels heavy or laggy?", feel_game:"For this game: ",
-  feel_gen:"It's almost always the game, not the bridge: it ignores small stick movements (dead zone) and speeds the camera up gradually. 1) In the game, lower the right stick dead zone and raise camera acceleration (or set the curve to Linear). 2) In the game, press F10: the camera turns slowly and you click as soon as it moves; that saves the dead zone in this profile. 3) If fine aiming is still hard, raise \"Small-movement boost\".", invert:"Invert vertical axis",
+  feel_gen:"It's almost always the game, not Control Hub: it ignores small stick movements (dead zone) and speeds the camera up gradually. 1) In the game, lower the right stick dead zone and raise camera acceleration (or set the curve to Linear). 2) In the game, press F10: the camera turns slowly and you click as soon as it moves; that saves the dead zone in this profile. 3) If fine aiming is still hard, raise \"Small-movement boost\".", invert:"Invert vertical axis",
   capture:"Capture", pick:"Pick key", none:"(none)",
   as_on:"On: etaHEN starts it every time it loads.", as_avail:"The ELF is already in /data/etaHEN/payloads/. Tick the box to start it automatically.",
-  as_missing:"To enable it, copy ps5-kbm-bridge.elf (without the version number) to /data/etaHEN/payloads/ over FTP.",
+  as_missing:"To enable it, copy ps5-control-hub.elf (without the version number) to /data/etaHEN/payloads/ over FTP. If an old ps5-kbm-bridge.elf is there, delete it.",
   hz_note:"In use: {hz} Hz. The mouse is converted by speed, so it feels the same at any rate; more Hz only lowers latency.",
   forget:"Forget", no_titles:"You haven't changed any game's profile yet. Each game uses its automatic profile (or its genre template; games I don't recognise use the default profile ★).",
-  err:"Error: ", moved:"That key was on «{a}»; I removed it from there", noconn:"No connection to the bridge", press_now:"Press the new key on the PS5 keyboard",
+  err:"Error: ", moved:"That key was on «{a}»; I removed it from there", noconn:"No connection to Control Hub", press_now:"Press the new key on the PS5 keyboard",
   cap_timeout:"No key was pressed (10 s)", cap_cancel:"Capture cancelled", cap_ok:"Assigned: ",
-  confirm_reset:"Restore this profile's factory keys and settings?", confirm_stop:"Stop the bridge? The virtual controller will be removed."
+  confirm_reset:"Restore this profile's factory keys and settings?", confirm_stop:"Stop Control Hub? The virtual controller will be removed."
 }};
 const KEYNAMES = {
   es: {MOUSE1:"Clic izq.",MOUSE2:"Clic der.",MOUSE3:"Clic rueda",MOUSE4:"Mouse 4",MOUSE5:"Mouse 5",
@@ -757,7 +757,7 @@ $("btnDiag").onclick = async () => {
     $("diagText").value = await r.text(); $("diagBox").style.display = "";
   } catch (e) { toast(t("noconn")); }
 };
-$("btnDiagDl").onclick = () => download("ps5-kbm-diagnostics-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + ".txt", $("diagText").value, "text/plain");
+$("btnDiagDl").onclick = () => download("ps5-control-hub-diagnostics-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + ".txt", $("diagText").value, "text/plain");
 $("btnDiagCopy").onclick = () => copyText($("diagText"));
 $("btnDelCustom").onclick = () => {
   const p = profile();

@@ -1,4 +1,4 @@
-# Profiles built into the bridge
+# Profiles built into PS5 Control Hub
 
 [Español](PROFILES.es.md)
 
