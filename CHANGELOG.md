@@ -2,6 +2,13 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## v0.20.2: turn the DualSense off for a wheel or controller
+
+- A tester found why his wheel did nothing in the game, on v0.19 too: his real DualSense was on. While it's on, the game listens to it and not to the virtual DualSense that carries the wheel. With it off, the wheel works.
+- **The first wheel or Xbox controller of a run says so:** its *connected* notification adds *Turn your DualSense off (PS button > Accessories)*. Later connections show the short notification.
+- **The settings page says it too**, under the live wheel values: if the wheel moves there but the game doesn't respond, turn the DualSense off.
+- README: the DualSense note in the wheel feature, the install steps and the troubleshooting line; the T300 row says it was tested on v0.19 and v0.20.1 with the DualSense off. The *without ShadowMountPlus* step no longer names an old ELF.
+
 ## v0.20.1: wheel diagnostics (Thrustmaster T300 tester log)
 
 - A tester's log (T300 RS on its PS4 position, firmware 10.60, v0.19) showed the bridge reading the wheel correctly: report layout (wheel at byte 43, pedals inverted at rest), Thrustmaster commands accepted, a wheel button switching the virtual DualSense on, GTA VI's car mode while driving. It could not show what the wheel sent while driving or what the game received. This version logs both; how the wheel is driven does not change.

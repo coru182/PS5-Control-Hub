@@ -2,6 +2,13 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.20.2: apagar el DualSense para usar un volante o un mando
+
+- Un tester encontró por qué su volante no hacía nada en el juego, también en v0.19: su DualSense estaba prendido. Mientras está prendido, el juego le hace caso a él y no al DualSense virtual que lleva el volante. Con el DualSense apagado, el volante funciona.
+- **El primer volante o mando de Xbox de cada sesión lo avisa:** su notificación de *conectado* agrega *Apaga tu DualSense (boton PS > Accesorios)*. Las conexiones siguientes muestran la notificación corta.
+- **La página de ajustes también lo dice**, debajo de los valores del volante en vivo: si el volante se mueve ahí pero el juego no responde, apagá el DualSense.
+- README: la nota del DualSense en la función de volantes, los pasos de instalación y la línea de problemas; la fila del T300 dice que se probó en v0.19 y v0.20.1 con el DualSense apagado. El paso *sin ShadowMountPlus* ya no nombra un ELF viejo.
+
 ## v0.20.1: diagnóstico del volante (log de un tester con Thrustmaster T300)
 
 - El log de un tester (T300 RS en su posición PS4, firmware 10.60, v0.19) mostró que el bridge lee bien el volante: formato del reporte (volante en el byte 43, pedales invertidos en reposo), comandos de Thrustmaster aceptados, un botón del volante que activa el DualSense virtual, el modo auto de GTA VI al manejar. No podía mostrar qué mandaba el volante mientras manejaba ni qué recibía el juego. Esta versión registra las dos cosas; la forma de manejar el volante no cambia.

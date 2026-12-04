@@ -24,7 +24,7 @@ Teclado y mouse en cualquier juego de PS5, sin adaptadores ni PC. Un payload par
 - **Perfil para el menú de la PS5:** sin juego abierto, WASD/flechas y mover el mouse mueven la selección, Enter/F/E/clic izquierdo seleccionan, Esc/clic derecho vuelven y Espacio abre Options.
 - **A pie, en auto, bici y avión:** un perfil puede usar teclas distintas en cada modo (GTA V y GTA Trilogy: W camina, acelera en el auto, pedalea en la bici o da potencia en el avión, como en PC). F sube o baja; B rota los modos a mano.
 - **GTA VI (v01.002.001): puntería 1:1 con el mouse y controles de vehículo automáticos.** El mouse gira la cámara del juego directo (sin zona muerta ni aceleración del stick) y los controles cambian solos al subir o bajar de un vehículo. Basado en [ps5-gta6-rawaim](https://github.com/soldsawn/ps5-gta6-rawaim) de soldsawn; escribe un pequeño gancho en el juego mientras corre, después de verificar que esa memoria esté libre. Se puede apagar en General.
-- **Volantes (soporte básico): Logitech G29 / G923 (versiones PS), Thrustmaster T300 RS GT / T-GT II, Hori Racing Wheel Apex:** dirección, pedales y botones en el DualSense virtual, así funcionan en juegos sin soporte de volante (GTA VI). El giro del propio volante sigue al vehículo (auto / moto / aeronave) y mantiene su resorte de centrado; el force feedback del juego no llega al volante. **Probado en consola con un Thrustmaster T300 RS** (interruptor de la base en PS4) en GTA VI; los otros volantes están sin probar.
+- **Volantes (soporte básico): Logitech G29 / G923 (versiones PS), Thrustmaster T300 RS GT / T-GT II, Hori Racing Wheel Apex:** dirección, pedales y botones en el DualSense virtual, así funcionan en juegos sin soporte de volante (GTA VI). El giro del propio volante sigue al vehículo (auto / moto / aeronave) y mantiene su resorte de centrado; el force feedback del juego no llega al volante. **Probado en consola con un Thrustmaster T300 RS** (interruptor de la base en PS4) en GTA VI; los otros volantes están sin probar. **Apagá tu DualSense mientras usás un volante** (botón PS > Accesorios > tu control > Apagar): mientras está prendido, el juego le hace caso a él y no al volante.
 - **También mandos de Xbox por cable:** Xbox One / Series / Elite y Xbox 360 por USB manejan el mismo DualSense virtual, solos o junto con el teclado y el mouse.
 - **Perfiles propios:** exportá cualquier perfil en JSON, cambialo e importalo desde la página de ajustes, o compartilo. Sin recompilar: ver [`docs/custom-profiles.es.md`](docs/custom-profiles.es.md).
 - **En español o en inglés:** la página de ajustes y las notificaciones usan el idioma de tu PS5. Se puede fijar a mano en General.
@@ -88,13 +88,16 @@ Resultado en `out/`:
 ## Instalar y usar
 
 1. Copiá `out/homebrew/PPSA51258/` a `/data/homebrew/PPSA51258/` en la PS5 por FTP (por ejemplo con ps5upload). Reiniciá y cargá tus payloads; ShadowMountPlus agrega el ícono **PS5 KBM Bridge** al home.
-   - Sin ShadowMountPlus: mandá `ps5-kbm-bridge-v0151.elf` a elfldr (puerto 9021).
+   - Sin ShadowMountPlus: mandá el `ps5-kbm-bridge-v….elf` de la release a elfldr (puerto 9021).
 2. Conectá el teclado y el mouse (o su receptor) y abrí el ícono. Se abre la página de ajustes. Mové el mouse y tocá una tecla: aparece el DualSense virtual.
+   - Con un volante o un mando de Xbox por cable: conectalo, **apagá tu DualSense** (botón PS > Accesorios > tu control > Apagar) y apretá uno de sus botones.
 3. Abrí un juego. La notificación dice qué juego reconoció y qué perfil aplicó. Para cambiar algo en medio del juego: **F11**. Volvés con el botón PS (o la tecla Windows).
 
 Los ajustes se guardan en `/data/ps5-kbm/config.ini` (solo lo que cambiaste). El registro de diagnóstico queda en `/data/ghostpad/gc_status.log`.
 
 **Si algo deja de responder:** F8 (o "Reconectar teclado y mouse" en la página) vuelve a tomar el teclado y el mouse. Para reportar un problema, usá **Exportar diagnóstico** en la página de ajustes y adjuntalo en un [reporte en GitHub](https://github.com/coru182/PS5-KBM-Bridge/issues/new/choose).
+
+**La página muestra el volante, el mando o las teclas funcionando pero el juego no responde:** apagá tu DualSense (botón PS > Accesorios). Mientras está prendido, el juego le hace caso a él y no al virtual.
 
 **Primera vez en una consola nueva:** probá antes el ELF de diagnóstico.
 1. Mové el mouse y tocá teclas.
@@ -158,7 +161,7 @@ Perfiles de otros jugadores son bienvenidos (issues o pull requests), mejor con 
 | Modos bici y avión (v0.12) | Pruebas en PC. En GTA V, el botón de disparo de los aviones y el freno de la bici no coinciden entre las fuentes (notas en `data/profiles/gta5.json`) |
 | Puntería 1:1 y detección de vehículos en GTA VI (v0.16) | Gancho, código y marca de vehículo probados en GTA VI 01.002.001 por soldsawn en su fork. Nuestra versión (controles de choque, protección de juego cerrado, clases de vehículo) probada en PC contra un proceso de juego simulado. **Todavía no la probamos en consola** |
 | Modo F12 sí/no, arranque en espera desde un lanzador (v0.20) | Pruebas en PC (opción, lector del aviso de arranque, página, API). El camino de borrar / volver a crear de F6 que usa es de v0.18. **Todavía no probado en consola** |
-| Thrustmaster T300 RS GT / T-GT II (v0.19) | **Probado en consola** por un tester (v0.20.1, firmware 10.60): con un T300 RS con el interruptor de la base en PS4 (`044f:b66d`), la dirección y los pedales funcionan en GTA VI. Sus comandos de giro y resorte de centrado (de hid-tmff2) todavía no están confirmados; el T-GT II por el mismo camino viene de reportes de usuarios. Los otros modos de Thrustmaster graban 30 s de reportes en el log para poder agregarlos |
+| Thrustmaster T300 RS GT / T-GT II (v0.19) | **Probado en consola** por un tester (v0.19 y v0.20.1, firmware 10.60): con un T300 RS con el interruptor de la base en PS4 (`044f:b66d`) y su DualSense apagado, la dirección y los pedales funcionan en GTA VI; el force feedback del juego no le llega. Sus comandos de giro y resorte de centrado (de hid-tmff2) todavía no están confirmados; el T-GT II por el mismo camino viene de reportes de usuarios. Los otros modos de Thrustmaster graban 30 s de reportes en el log para poder agregarlos |
 | Hori Racing Wheel Apex (v0.19) | Pruebas en PC de ids y reportes (del manual de Hori). **Todavía no probado en consola** |
 | Volante Logitech G29 / G923 (v0.17) | Pruebas en PC de la detección, lectura de reportes, forma de dirección/pedales y los comandos (del driver de Linux, GIMX y lib-g29). **Todavía no probado en consola**; G29 en posición PS4: los comandos de giro y resorte son la parte menos segura |
 | Arranque automático con etaHEN | Sin probar |

@@ -24,7 +24,7 @@ Keyboard and mouse in any PS5 game, with no adapter and no PC. A payload for jai
 - **PS5 menu profile:** with no game open, WASD/arrows and mouse movement move the selection, Enter/F/E/left click select, Esc/right click go back and Space opens Options.
 - **On foot, car, bike and aircraft:** a profile can use different keys in each mode (GTA V and GTA Trilogy: W walks, accelerates in a car, pedals on a bike or opens the throttle in a plane, like on PC). F gets in or out; B cycles the modes by hand.
 - **GTA VI (v01.002.001): 1:1 mouse aim and automatic vehicle controls.** The mouse turns the game's camera directly (no stick dead zone or acceleration) and the controls switch by themselves when you get in or out of a vehicle. Based on soldsawn's [ps5-gta6-rawaim](https://github.com/soldsawn/ps5-gta6-rawaim); it writes a small hook into the running game, after checking the memory is free. Can be turned off under General.
-- **Steering wheels (basic support): Logitech G29 / G923 (PS versions), Thrustmaster T300 RS GT / T-GT II, Hori Racing Wheel Apex:** steering, pedals and buttons on the virtual DualSense, so they work in games without wheel support (GTA VI). The wheel's own rotation follows the vehicle (car / bike / aircraft) and it keeps its centering spring; the game's force feedback doesn't reach the wheel. **Tested on console with a Thrustmaster T300 RS** (base switch on PS4) in GTA VI; the other wheels are untested.
+- **Steering wheels (basic support): Logitech G29 / G923 (PS versions), Thrustmaster T300 RS GT / T-GT II, Hori Racing Wheel Apex:** steering, pedals and buttons on the virtual DualSense, so they work in games without wheel support (GTA VI). The wheel's own rotation follows the vehicle (car / bike / aircraft) and it keeps its centering spring; the game's force feedback doesn't reach the wheel. **Tested on console with a Thrustmaster T300 RS** (base switch on PS4) in GTA VI; the other wheels are untested. **Turn your real DualSense off while you use a wheel** (PS button > Accessories > your controller > Turn Off): while it's on, the game listens to it and not to the wheel.
 - **Wired Xbox controllers too:** Xbox One / Series / Elite and Xbox 360 pads over USB drive the same virtual DualSense, alone or together with the keyboard and mouse.
 - **Your own profiles:** export any profile as JSON, edit it and import it back from the settings page, or share it. No rebuilding: see [`docs/custom-profiles.md`](docs/custom-profiles.md).
 - **English or Spanish:** the settings page and notifications follow your PS5's language. You can set it by hand under General.
@@ -88,13 +88,16 @@ Output in `out/`:
 ## Install and use
 
 1. Copy `out/homebrew/PPSA51258/` to `/data/homebrew/PPSA51258/` on the PS5 over FTP (for example with ps5upload). Reboot and load your payloads; ShadowMountPlus adds the **PS5 KBM Bridge** icon to the home screen.
-   - Without ShadowMountPlus: send `ps5-kbm-bridge-v0151.elf` to elfldr (port 9021).
+   - Without ShadowMountPlus: send the `ps5-kbm-bridge-v….elf` from the release to elfldr (port 9021).
 2. Plug in the keyboard and mouse (or their receiver) and open the icon. The settings page opens. Move the mouse and press a key: the virtual DualSense appears.
+   - With a steering wheel or a wired Xbox controller: plug it in, **turn your real DualSense off** (PS button > Accessories > your controller > Turn Off) and press one of its buttons.
 3. Open a game. The notification says which game it recognised and which profile it applied. To change something mid-game: **F11**. Go back with the PS button (or the Windows key).
 
 Settings are saved in `/data/ps5-kbm/config.ini` (only what you changed). The diagnostics log is `/data/ghostpad/gc_status.log`.
 
 **If something stops responding:** F8 (or "Reconnect keyboard and mouse" on the page) takes the keyboard and mouse again. To report a problem, use **Export diagnostics** on the settings page and attach it to a [GitHub issue](https://github.com/coru182/PS5-KBM-Bridge/issues/new/choose).
+
+**The page shows the wheel, controller or keys working but the game ignores them:** turn your real DualSense off (PS button > Accessories). While it's on, the game listens to it instead of the virtual one.
 
 **First time on a new console:** try the diagnostics ELF first.
 1. Move the mouse and press keys.
@@ -158,7 +161,7 @@ Profiles from other players are welcome (issues or pull requests), ideally with 
 | Bike and aircraft modes (v0.12) | PC tests. GTA V aircraft fire button and bike brake are uncertain in the sources (notes in `data/profiles/gta5.json`) |
 | GTA VI 1:1 aim and vehicle detection (v0.16) | Hook, cave and vehicle flag tested on GTA VI 01.002.001 by soldsawn in his fork. Our version (collision checks, closed-game guard, vehicle classes) tested on PC against a simulated game process. **Not tested on console by us yet** |
 | F12 on/off mode, standby start from a launcher (v0.20) | PC tests (setting, launch hint parser, web page, API). The F6 delete / re-create path it uses is from v0.18. **Not tested on console yet** |
-| Thrustmaster T300 RS GT / T-GT II (v0.19) | **Tested on console** by a tester (v0.20.1, firmware 10.60): with a T300 RS on the PS4 position of its base switch (`044f:b66d`), steering and pedals work in GTA VI. Its rotation and centering spring commands (from hid-tmff2) are not confirmed yet; the T-GT II on the same path is from user reports. Other Thrustmaster modes record 30 s of reports to the log so they can be added |
+| Thrustmaster T300 RS GT / T-GT II (v0.19) | **Tested on console** by a tester (v0.19 and v0.20.1, firmware 10.60): with a T300 RS on the PS4 position of its base switch (`044f:b66d`) and his DualSense turned off, steering and pedals work in GTA VI; the game's force feedback doesn't reach it. Its rotation and centering spring commands (from hid-tmff2) are not confirmed yet; the T-GT II on the same path is from user reports. Other Thrustmaster modes record 30 s of reports to the log so they can be added |
 | Hori Racing Wheel Apex (v0.19) | PC tests of ids and reports (from the Hori manual). **Not tested on console yet** |
 | Logitech G29 / G923 wheel (v0.17) | PC tests of detection, report parsing, steering/pedal shaping and the commands (from the Linux driver, GIMX and lib-g29). **Not tested on console yet**; G29 in the PS4 position: rotation and spring commands are the least certain part |
 | Automatic start with etaHEN | Not tested |

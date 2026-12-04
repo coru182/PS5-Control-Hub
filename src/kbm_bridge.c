@@ -50,7 +50,7 @@
 #ifndef KBM_DIAG_ONLY
 #define KBM_DIAG_ONLY 0
 #endif
-#define KBM_VERSION "0.20.1"
+#define KBM_VERSION "0.20.2"
 
 extern void ghostpad_status_log(const char *fmt, ...);
 #define KLOG(...) ghostpad_status_log("[KBM] " __VA_ARGS__)
@@ -186,6 +186,9 @@ typedef struct {
     int lx_min, lx_max, l2_max, r2_max;   /* sent to the game */
 } KbmWheelDiag;
 static KbmWheelDiag g_wdiag;   /* min/max fields are valid once reports (steer) / frames (LX) > 0 */
+/* v0.20.2: a real DualSense that is on keeps the game's attention, so the virtual one (and the wheel or
+ * Xbox controller behind it) is ignored. The first wheel / controller of a run says so. g_lock. */
+static int g_ds_hint_shown = 0;
 static kbm_inject_cb g_inject;
 static kbm_notify_cb g_notify;
 static volatile int g_injection_enabled = 0;
@@ -1228,11 +1231,17 @@ static void *pad_thread(void *arg) {
             refresh_status_locked();
         }
         int autoa = g_cfg.auto_activate && !g_standby;
+        int ds_hint = first && !g_ds_hint_shown && !KBM_DIAG_ONLY;
+        if (ds_hint) g_ds_hint_shown = 1;
         pthread_mutex_unlock(&g_lock);
         g_last_input_ns = now;
         if (first) {
-            KLOG("%s controller streaming\n", kbm_pad_name(L->type));
-            NOTIFY2("KBM: mando %s conectado", "KBM: %s controller connected", kbm_pad_name(L->type));
+            KLOG("%s controller streaming%s\n", kbm_pad_name(L->type), ds_hint ? " (DualSense off hint shown)" : "");
+            if (ds_hint)
+                NOTIFY2("KBM: mando %s conectado. Apaga tu DualSense (boton PS > Accesorios) para que el juego use este mando",
+                        "KBM: %s controller connected. Turn your DualSense off (PS button > Accessories) so the game uses this one",
+                        kbm_pad_name(L->type));
+            else NOTIFY2("KBM: mando %s conectado", "KBM: %s controller connected", kbm_pad_name(L->type));
         }
         if (logged < 8) {
             ++logged;
@@ -1558,11 +1567,16 @@ static void *wheel_thread(void *arg) {
             refresh_status_locked();
         }
         int autoa = g_cfg.auto_activate && !g_standby;
+        int ds_hint = first && !g_ds_hint_shown && !KBM_DIAG_ONLY;
+        if (ds_hint) g_ds_hint_shown = 1;
         pthread_mutex_unlock(&g_lock);
         g_last_input_ns = now;
         if (first) {
-            KLOG("%s streaming\n", name);
-            NOTIFY2("KBM: volante %s conectado", "KBM: %s wheel connected", name);
+            KLOG("%s streaming%s\n", name, ds_hint ? " (DualSense off hint shown)" : "");
+            if (ds_hint)
+                NOTIFY2("KBM: volante %s conectado. Apaga tu DualSense (boton PS > Accesorios) para que el juego use el volante",
+                        "KBM: %s wheel connected. Turn your DualSense off (PS button > Accessories) so the game uses the wheel", name);
+            else NOTIFY2("KBM: volante %s conectado", "KBM: %s wheel connected", name);
         }
         if (raw.buttons && !KBM_DIAG_ONLY && !g_activation_requested && autoa) {
             g_activation_requested = 1;
