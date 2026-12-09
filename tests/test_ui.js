@@ -19,7 +19,7 @@ const PORT = 18111, OUT = process.argv[2] || '.';
       await page.goto(`http://127.0.0.1:${PORT}/`);
       await page.waitForSelector('#binds tr');
       const rows = await page.$$eval('#binds tr', r => r.length);
-      if (rows !== 22) throw new Error('re2r rows ' + rows);
+      if (rows !== 23) throw new Error('re2r rows ' + rows);
       const gname = await page.$eval('#game .gname', e => e.textContent);
       if (gname.toLowerCase() !== 'resident evil 2') throw new Error('game name ' + gname);
       if (name === 'desktop' && !(await page.$eval('[data-target="auto"]', b => b.classList.contains('on') && b.textContent.includes('Resident Evil 2')))) throw new Error('auto button');
@@ -32,7 +32,7 @@ const PORT = 18111, OUT = process.argv[2] || '.';
         const groups = await page.$$eval('#plist h3', h => h.map(x => x.textContent));
         if (groups.join('|') !== 'En uso ahora|Menú de la PS5|Plantillas|Juegos (A–Z)') throw new Error('groups ' + groups);
         await page.click('#plist button[data-p="requiem"]'); await page.waitForTimeout(500);
-        if (await page.$$eval('#binds tr', r => r.length) !== 22) throw new Error('requiem rows');
+        if (await page.$$eval('#binds tr', r => r.length) !== 23) throw new Error('requiem rows');
         // slider
         await page.$eval('#sens', el => { el.value = 21; el.dispatchEvent(new Event('input')); el.dispatchEvent(new Event('change')); });
         await page.waitForTimeout(400);

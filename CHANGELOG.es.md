@@ -2,6 +2,16 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.21.1: arreglos de reportes en GitHub
+
+- **Se puede asignar Create (Share)** en todos los perfiles, con la acción nueva *Create (Share)* (sin tecla por defecto). ([#1](https://github.com/coru182/PS5-Control-Hub/issues/1))
+- **Silla de ruedas en GTA VI:** dentro de un vehículo, la tecla de modo (B) ahora recorre auto → moto → avión → **a pie**, y se acuerda para ese vehículo, así lo que el juego trata como vehículo pero se maneja caminando usa las teclas de a pie. ([#2](https://github.com/coru182/PS5-Control-Hub/issues/2))
+- Los consejos de GTA VI en la página de ajustes dicen qué teclas son L1/R1/L2/R2 para puentear autos en el modo stick (F7). ([#3](https://github.com/coru182/PS5-Control-Hub/issues/3))
+- **Receptor Razer HyperSpeed (1532:00b9):** el mouse se mueve. Dice usar el protocolo boot pero manda X/Y de 16 bits; Control Hub ahora los lee, y detecta otros mouse que hagan lo mismo. Los movimientos rápidos no se cortan en 127: el resto se suma a los reportes siguientes. ([#4](https://github.com/coru182/PS5-Control-Hub/issues/4))
+- **La interfaz de teclas macro de un receptor de mouse ya no bloquea el teclado real.** Los reportes de teclado que no miden 8 bytes (los más cortos, y los más largos de un dispositivo que también tiene mouse) se ignoran en vez de leerse como una tecla apretada. ([#5](https://github.com/coru182/PS5-Control-Hub/issues/5))
+- **Una tecla para caminar y para un vehículo:** una tecla de auto, moto o avión ya no se la saca a una acción de todos los modos como avanzar (en ese vehículo manda la del vehículo). La página muestra un aviso corto cuando pasa. Los conflictos a pie siguen moviendo la tecla como antes. ([#6](https://github.com/coru182/PS5-Control-Hub/issues/6))
+- Gracias a gloomandglow por los reportes detallados, logs y pruebas en consola de #4, #5 y #6. Los cambios están escritos a partir de esos reportes; los arreglos de Razer y Corsair **todavía no se probaron en consola en esta forma**.
+
 ## v0.21: PS5 KBM Bridge ahora es PS5 Control Hub
 
 - **Nombre nuevo.** Ahora maneja teclados y mouse, mandos de Xbox y volantes, así que se llama **PS5 Control Hub**. El repo de GitHub pasó a [coru182/PS5-Control-Hub](https://github.com/coru182/PS5-Control-Hub); los links viejos redirigen.

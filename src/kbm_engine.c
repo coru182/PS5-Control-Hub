@@ -67,11 +67,8 @@ static void press_edge(KbmEngine *e, uint8_t code, int now_down) {
     if (!was && e->map.has_layers) {
         uint64_t m = layer_table(e)[code];
         if (e->auto_layer) {
-            if ((m & KBM_OUT_MODE_CYCLE) && e->layer != KBM_LAYER_FOOT) {
-                int l = next_mode(e);
-                if (l == KBM_LAYER_FOOT) { e->layer = KBM_LAYER_FOOT; l = next_mode(e); }
-                e->layer = l == KBM_LAYER_FOOT ? KBM_LAYER_VEHICLE : l;
-            }
+            if ((m & KBM_OUT_MODE_CYCLE) && e->in_vehicle)
+                e->layer = next_mode(e);
         } else if (m & KBM_OUT_MODE_TOGGLE)
             e->layer = e->layer == KBM_LAYER_FOOT ? KBM_LAYER_VEHICLE : KBM_LAYER_FOOT;
         else if (m & KBM_OUT_MODE_CYCLE)

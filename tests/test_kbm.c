@@ -12,6 +12,7 @@
 #include "../src/kbm_gta6.h"
 #include "../src/kbm_wheel.h"
 #include "../src/kbm_migrate.h"
+#include "../src/kbm_hidfix.h"
 #include <sys/stat.h>
 #include <unistd.h>
 int gta6_test_learned(uint32_t vt);
@@ -401,12 +402,13 @@ static void test_vehicle_layers(void) {
         kb(&s, 0, F, 0); kbm_frame(&s, 8, &f); assert(f.buttons == KBM_BTN_TRIANGLE && s.layer == KBM_LAYER_FOOT);
         kb(&s, 0, 0, 0);
         kb(&s, 0, B, 0); kb(&s, 0, 0, 0); assert(s.layer == KBM_LAYER_FOOT);
-        kbm_set_layer(&s, KBM_LAYER_VEHICLE);
+        kbm_set_layer(&s, KBM_LAYER_VEHICLE); s.in_vehicle = 1;
         kb(&s, 0, B, 0); kb(&s, 0, 0, 0); assert(s.layer == KBM_LAYER_BIKE);
         kb(&s, 0, B, 0); kb(&s, 0, 0, 0); assert(s.layer == KBM_LAYER_AIR);
+        kb(&s, 0, B, 0); kb(&s, 0, 0, 0); assert(s.layer == KBM_LAYER_FOOT);      /* wheelchair: on-foot keys (issue #2) */
         kb(&s, 0, B, 0); kb(&s, 0, 0, 0); assert(s.layer == KBM_LAYER_VEHICLE);
         kb(&s, 0, F, 0); kb(&s, 0, 0, 0); assert(s.layer == KBM_LAYER_VEHICLE);
-        s.auto_layer = 0;
+        s.auto_layer = 0; s.in_vehicle = 0;
         assert(kbm_key_reserved(KBM_KEY_F7) && kbm_key_reserved(KBM_KEY_F6));
         /* mod menu / VI-Patch combos: both buttons on the same frame */
         kb(&s, 0, 0x3a, 0); kbm_frame(&s, 9, &f); assert(f.buttons == (KBM_BTN_R3 | KBM_BTN_RIGHT));    /* F1 */
@@ -419,12 +421,13 @@ static void test_vehicle_layers(void) {
         gta6_learn_layer(0x0a2df1d8, KBM_LAYER_BIKE);
         gta6_learn_layer(0x0a2e0000, KBM_LAYER_AIR);
         gta6_learn_layer(0x0a2e0000, KBM_LAYER_VEHICLE);    /* changed its mind */
-        gta6_learn_layer(0x0a2e1000, KBM_LAYER_FOOT);       /* never stored */
+        gta6_learn_layer(0x0a2e1000, KBM_LAYER_FOOT);       /* wheelchair: on-foot keys (issue #2) */
+        gta6_learn_layer(0x0a2e2000, KBM_LAYER_BOTH);       /* never stored */
         gta6_save_learned_if_dirty(lp);
         gta6_learn_layer(0x0a2df1d8, KBM_LAYER_AIR);        /* not saved: reload drops it */
         gta6_load_learned(lp);
         assert(gta6_test_learned(0x0a2df1d8) == KBM_LAYER_BIKE && gta6_test_learned(0x0a2e0000) == KBM_LAYER_VEHICLE);
-        assert(gta6_test_learned(0x0a2e1000) == -1 && gta6_test_learned(0x1234) == -1);
+        assert(gta6_test_learned(0x0a2e1000) == KBM_LAYER_FOOT && gta6_test_learned(0x0a2e2000) == -1 && gta6_test_learned(0x1234) == -1);
         remove(lp);
         Gta6Info gi; gta6_poll(0, 1, 1); gta6_info(&gi);
         assert(gi.state == GTA6_ST_WAITING && gi.in_vehicle == -1 && !strcmp(gta6_state_name(GTA6_ST_BLOCKED), "blocked"));
@@ -900,6 +903,53 @@ static int get_text(const char *path, char *buf, size_t n) {
     FILE *f = fopen(path, "r"); if (!f) return 0;
     size_t r = fread(buf, 1, n - 1, f); buf[r] = 0; fclose(f); return 1;
 }
+/* issues #4 / #5: receivers that claim boot protocol but send their own reports */
+static void test_hid_fixes(void) {
+    KbmMouseFmt f; uint8_t o[4]; int sw;
+    /* Razer HyperSpeed 1532:00b9: bytes from the issue */
+    kbm_mouse_fmt_init(&f, 0x1532, 0x00b9);
+    assert(f.mode == KBM_MFMT_HID16 && f.known);
+    const uint8_t a[8] = {0, 0, 0, 0, 0x01, 0, 0, 0}, b[8] = {0, 0, 0, 0, 0xff, 0xff, 0x01, 0},
+                  c[8] = {0x01, 0, 0, 0, 0, 0, 0, 0}, d[8] = {0, 0, 0, 0xff, 0, 0, 0, 0};
+    assert(kbm_mouse_fix(&f, a, 8, o, &sw) && o[1] == 1 && o[2] == 0 && !sw);
+    assert(kbm_mouse_fix(&f, b, 8, o, &sw) && (int8_t)o[1] == -1 && o[2] == 1);
+    assert(kbm_mouse_fix(&f, c, 8, o, &sw) && o[0] == 1 && !o[1] && !o[2]);
+    assert(kbm_mouse_fix(&f, d, 8, o, &sw) && (int8_t)o[3] == -1);
+    /* fast flick: clamped to int8, the rest arrives with the next reports */
+    const uint8_t big[8] = {0, 0, 0, 0, 0x2c, 0x01, 0x00, 0xff};   /* X=+300, Y=-256 */
+    const uint8_t still[8] = {0};
+    int sx = 0, sy = 0;
+    assert(kbm_mouse_fix(&f, big, 8, o, &sw)); sx += (int8_t)o[1]; sy += (int8_t)o[2];
+    for (int i = 0; i < 3; ++i) { assert(kbm_mouse_fix(&f, still, 8, o, &sw)); sx += (int8_t)o[1]; sy += (int8_t)o[2]; }
+    assert(sx == 300 && sy == -256);
+    /* ordinary boot mouse: never converted */
+    kbm_mouse_fmt_init(&f, 0x046d, 0xc52b);
+    const uint8_t m4[4] = {0, 5, 0xfb, 0};
+    for (int i = 0; i < 100; ++i) assert(!kbm_mouse_fix(&f, m4, 4, o, &sw));
+    assert(f.mode == KBM_MFMT_BOOT);
+    /* unknown mouse with the 16-bit layout: switches after a run, back on boot movement */
+    kbm_mouse_fmt_init(&f, 0x1234, 0x5678);
+    int switched = 0;
+    for (int i = 0; i < 40; ++i) {
+        uint8_t r[8] = {0, 0, 0, 0, (uint8_t)(i & 1 ? 2 : 0xfe), (uint8_t)(i & 1 ? 0 : 0xff), 1, 0};
+        int conv = kbm_mouse_fix(&f, r, 8, o, &sw);
+        if (sw == KBM_MFMT_HID16) switched = i + 1;
+        if (switched && i >= switched) assert(conv && o[2] == 1);
+    }
+    assert(switched > 0 && f.mode == KBM_MFMT_HID16);
+    const uint8_t boot8[8] = {0, 3, 0, 0, 0, 0, 0, 0};
+    assert(!kbm_mouse_fix(&f, boot8, 8, o, &sw) && sw == KBM_MFMT_BOOT);
+    /* a still 8-byte boot mouse with constant vendor bytes is not mistaken for 16-bit */
+    kbm_mouse_fmt_init(&f, 0x1234, 0x5679);
+    const uint8_t junk[8] = {0, 0, 0, 0, 0x11, 0x22, 0x33, 0x44};
+    for (int i = 0; i < 100; ++i) assert(!kbm_mouse_fix(&f, junk, 8, o, &sw));
+    /* keyboards */
+    assert(!kbm_keyboard_ignore(8, 0) && !kbm_keyboard_ignore(8, 1));
+    assert(kbm_keyboard_ignore(16, 1));        /* macro-key interface of a mouse receiver */
+    assert(!kbm_keyboard_ignore(16, 0));       /* plain keyboard: read the first 8 bytes as before */
+    assert(kbm_keyboard_ignore(4, 0));
+}
+
 static void test_settings_move(void) {
     char root[] = "/tmp/kbm_migrate_XXXXXX";
     assert(mkdtemp(root));
@@ -947,6 +997,7 @@ int main(void) {
     test_two_devices();
     test_logitech_wheel();
     test_settings_move();
-    puts("PASS: keys, RE2R/Requiem defaults, combos, wheel, rate-independent mouse, capture, config INI/JSON, title DB + auto profile, vehicle layers, PS5 menu profile, stick shaping + dead-zone finder, HID parser, custom profiles import/export, Xbox pads, two keyboard/mouse devices, Logitech wheel, settings folder move");
+    test_hid_fixes();
+    puts("PASS: keys, RE2R/Requiem defaults, combos, wheel, rate-independent mouse, capture, config INI/JSON, title DB + auto profile, vehicle layers, PS5 menu profile, stick shaping + dead-zone finder, HID parser, custom profiles import/export, Xbox pads, two keyboard/mouse devices, Logitech wheel, settings folder move, non-boot mouse/keyboard reports");
     return 0;
 }

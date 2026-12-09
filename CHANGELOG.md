@@ -2,6 +2,16 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## v0.21.1: fixes from GitHub issues
+
+- **Create (Share) can be bound** in every profile, under the new *Create (Share)* action (unbound by default). ([#1](https://github.com/coru182/PS5-Control-Hub/issues/1))
+- **GTA VI wheelchair:** in a vehicle, the mode key (B) now cycles car → bike → aircraft → **on foot**, and remembers it for that vehicle, so things the game treats as a vehicle but you move like walking get the on-foot keys. ([#2](https://github.com/coru182/PS5-Control-Hub/issues/2))
+- GTA VI tips on the settings page list the L1/R1/L2/R2 keys for hotwiring in F7 stick mode. ([#3](https://github.com/coru182/PS5-Control-Hub/issues/3))
+- **Razer HyperSpeed mouse receiver (1532:00b9):** movement works. It claims boot protocol but sends 16-bit X/Y; Control Hub now reads those, and spots other mice that do the same. Fast flicks aren't cut off at 127: the rest is added to the next reports. ([#4](https://github.com/coru182/PS5-Control-Hub/issues/4))
+- **A mouse receiver's macro-key interface no longer blocks the real keyboard.** Keyboard reports that aren't 8 bytes long (shorter ones, and longer ones from a device that also has a mouse) are ignored instead of being read as a held key. ([#5](https://github.com/coru182/PS5-Control-Hub/issues/5))
+- **One key for walking and for a vehicle:** a car, bike or plane key no longer takes the key away from an every-mode action like walking forward (in that vehicle the vehicle action wins). The page shows a short note when that happens. On-foot conflicts still move the key as before. ([#6](https://github.com/coru182/PS5-Control-Hub/issues/6))
+- Thanks to gloomandglow for the detailed reports, logs and console tests behind #4, #5 and #6. The changes are written from those reports; the Razer and Corsair fixes are **not tested on console in this form yet**.
+
 ## v0.21: PS5 KBM Bridge is now PS5 Control Hub
 
 - **New name.** It handles keyboards and mice, Xbox controllers and racing wheels now, so it's called **PS5 Control Hub**. The GitHub repo moved to [coru182/PS5-Control-Hub](https://github.com/coru182/PS5-Control-Hub); old links redirect.

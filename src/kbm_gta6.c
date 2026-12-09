@@ -38,7 +38,7 @@ static int learned_locked(uint32_t vt) {
 }
 
 void gta6_learn_layer(uint32_t vt, int layer) {
-    if (!vt || layer < KBM_LAYER_VEHICLE || layer > KBM_LAYER_AIR) return;
+    if (!vt || layer < KBM_LAYER_FOOT || layer > KBM_LAYER_AIR || layer == KBM_LAYER_BOTH) return;
     pthread_mutex_lock(&g_lock6);
     int i = 0;
     while (i < g_n_classes && g_classes[i].vt != vt) ++i;
@@ -53,7 +53,7 @@ void gta6_learn_layer(uint32_t vt, int layer) {
 }
 
 static const char *layer_word(int l) {
-    return l == KBM_LAYER_BIKE ? "bike" : l == KBM_LAYER_AIR ? "air" : "car";
+    return l == KBM_LAYER_BIKE ? "bike" : l == KBM_LAYER_AIR ? "air" : l == KBM_LAYER_FOOT ? "foot" : "car";
 }
 
 void gta6_load_learned(const char *path) {
@@ -66,7 +66,7 @@ void gta6_load_learned(const char *path) {
         unsigned vt = 0; char w[16] = {0};
         if (line[0] == '#' || sscanf(line, "%x %15s", &vt, w) != 2 || !vt) continue;
         int l = !strcmp(w, "bike") ? KBM_LAYER_BIKE : !strcmp(w, "air") ? KBM_LAYER_AIR :
-                !strcmp(w, "car") ? KBM_LAYER_VEHICLE : -1;
+                !strcmp(w, "car") ? KBM_LAYER_VEHICLE : !strcmp(w, "foot") ? KBM_LAYER_FOOT : -1;
         if (l < 0) continue;
         g_classes[g_n_classes].vt = vt;
         g_classes[g_n_classes].layer = l;

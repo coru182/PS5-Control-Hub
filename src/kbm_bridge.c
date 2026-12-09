@@ -25,6 +25,7 @@
 #include "kbm_gta6.h"
 #include "kbm_wheel.h"
 #include "kbm_migrate.h"
+#include "kbm_hidfix.h"
 #include "controller_xbox.h"   /* Ghostcontrol: GIP handshake + Xbox One input parsing */
 
 #include <arpa/inet.h>
@@ -51,7 +52,7 @@
 #ifndef KBM_DIAG_ONLY
 #define KBM_DIAG_ONLY 0
 #endif
-#define KBM_VERSION "0.21"
+#define KBM_VERSION "0.21.1"
 
 extern void ghostpad_status_log(const char *fmt, ...);
 #define KLOG(...) ghostpad_status_log("[KBM] " __VA_ARGS__)
@@ -521,18 +522,21 @@ static void gta6_auto_layer_locked(int is_gta6, const Gta6Info *gi) {
     g_gta6_class = gi->in_vehicle == 1 ? gi->vehicle_class : 0;
     if (!use) {
         g_engine.auto_layer = 0;
+        g_engine.in_vehicle = 0;
         prev_in = -1;
         return;
     }
     g_engine.auto_layer = 1;
     int forced = gi->in_menu == 1 || g_stick_mode;
+    g_engine.in_vehicle = !forced && gi->in_vehicle == 1;
     int want = KBM_LAYER_FOOT;
     if (!forced && gi->in_vehicle == 1) {
         if (prev_in != 1 || gi->vehicle_class != prev_cls) {
             int l = gi->learned_layer;
-            veh_layer = (l >= KBM_LAYER_VEHICLE && (g_engine.map.layers & KBM_LAYER_BIT(l))) ? l : KBM_LAYER_VEHICLE;
-        } else if (!prev_forced && g_engine.layer != KBM_LAYER_FOOT) {
-            veh_layer = g_engine.layer;   /* the player picked another mode with the key */
+            veh_layer = l == KBM_LAYER_FOOT ? KBM_LAYER_FOOT :   /* e.g. the wheelchair (issue #2) */
+                        (l >= KBM_LAYER_VEHICLE && l != KBM_LAYER_BOTH && (g_engine.map.layers & KBM_LAYER_BIT(l))) ? l : KBM_LAYER_VEHICLE;
+        } else if (!prev_forced) {
+            veh_layer = g_engine.layer;   /* the player picked another mode with the key (on foot too) */
         }
         want = veh_layer;
     }
@@ -837,11 +841,28 @@ typedef struct {
     int owner;               /* worker index */
     unsigned mouse_logged, kb_logged;
     int f6_was, f7_was, f8_was, f9_was, f10_was, f11_was, f12_was;
+    KbmMouseFmt mfmt;        /* mice that don't send boot reports (issue #4) */
+    int has_mouse;           /* this device also has a mouse interface */
+    int kb_drop_logged;      /* non-boot keyboard reports ignored (issue #5) */
 } KbmSinkCtx;
 
 static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uint64_t t_ns) {
     KbmSinkCtx *c = (KbmSinkCtx *)user;
     int ok, active = 0, captured = -1;
+    uint8_t fixed[4];
+    if (kind == KBM_KIND_KEYBOARD && kbm_keyboard_ignore(len, c->has_mouse)) {
+        if (!c->kb_drop_logged) {
+            c->kb_drop_logged = 1;
+            KLOG("worker %d: ignoring %u-byte keyboard reports (not boot key reports; macro keys of a mouse?)\n", c->owner, (unsigned)len);
+        }
+        return 0;
+    }
+    if (kind != KBM_KIND_KEYBOARD) {
+        int sw = 0;
+        if (kbm_mouse_fix(&c->mfmt, buf, len, fixed, &sw)) { buf = fixed; len = sizeof(fixed); }
+        if (sw) KLOG("worker %d: mouse reports read as %s\n", c->owner,
+                     sw == KBM_MFMT_HID16 ? "16-bit X/Y (bytes 4-7)" : "boot X/Y again (bytes 1-2)");
+    }
     char moved[64] = {0};
     pthread_mutex_lock(&g_lock);
     int layer_before = g_engine.layer;
@@ -850,7 +871,7 @@ static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uin
     if (g_engine.layer != layer_before) {
         g_rt.layer = g_engine.layer;
         KLOG("MODE -> %s (mode key%s)\n", layer_name(g_engine.layer), g_engine.pointer_mode ? ", pointer mode on" : "");
-        if (g_engine.auto_layer && g_gta6_class && g_engine.layer != KBM_LAYER_FOOT) {
+        if (g_engine.auto_layer && g_engine.in_vehicle && g_gta6_class) {   /* on foot too: wheelchair (issue #2) */
             gta6_learn_layer(g_gta6_class, g_engine.layer);
             KLOG("GTA VI: vehicle class %08x -> %s (remembered)\n", (unsigned)g_gta6_class, layer_name(g_engine.layer));
         }
@@ -1028,6 +1049,9 @@ static void *device_thread(void *arg) {
 
     memset(&ctx, 0, sizeof(ctx));
     ctx.owner = w->idx;
+    ctx.has_mouse = l->mouse_ep >= 0;
+    kbm_mouse_fmt_init(&ctx.mfmt, w->vid, w->pid);
+    if (ctx.mfmt.known) KLOG("worker %d: mouse sends 16-bit X/Y despite boot protocol (%04x:%04x)\n", w->idx, w->vid, w->pid);
     KLOG("worker %d %s %04x:%04x%s keyboard=%d/0x%x mouse=%d/0x%x\n", w->idx, w->path, w->vid, w->pid,
          (w->vid == KBM_LOGITECH_VID && w->pid == KBM_LOGITECH_PID) ? " (Logitech receiver)" : "",
          l->keyboard_iface, l->keyboard_ep & 0xff, l->mouse_iface, l->mouse_ep & 0xff);

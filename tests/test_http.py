@@ -104,6 +104,23 @@ try:
     k = {a["id"]: a["keys"] for a in api("/api/state?edit=gta_trilogy_de")[1]["config"]["edit"]["actions"]}
     assert k["car_fire"] == ["MOUSE1", "Q"] and k["look_left"] == ["", ""] and k["swap_phone"][0] == "Q", k
     assert api("/api/reset?profile=gta_trilogy_de")[1]["ok"]
+    # issue #6: an on-foot key still moves off the all-modes action, a vehicle key can share it
+    r = api("/api/bind?profile=gta6&action=move_up&slot=1&key=MOUSE2")[1]
+    assert r["ok"] and r.get("moved_from") == "aim", r
+    assert api("/api/bind?profile=gta6&action=veh_holster&slot=1&key=")[1]["ok"]
+    r = api("/api/bind?profile=gta6&action=veh_accel&slot=1&key=MOUSE2")[1]
+    assert r["ok"] and "moved_from" not in r and r.get("shared_with") == "move_up", r
+    k = {a["id"]: a["keys"] for a in api("/api/state?edit=gta6")[1]["config"]["edit"]["actions"]}
+    assert k["move_up"][1] == "MOUSE2" and k["veh_accel"][1] == "MOUSE2", k
+    r = api("/api/bind?profile=gta6&action=veh_brake&slot=1&key=MOUSE2")[1]
+    assert r["ok"] and r.get("moved_from") == "veh_accel", r          # same mode still competes
+    assert api("/api/reset?profile=gta6")[1]["ok"]
+    # issue #1: Create (Share) can be bound in every profile
+    for pid in ("generic", "gta6", "re2r"):
+        acts = {a["id"]: a for a in api("/api/state?edit=" + pid)[1]["config"]["edit"]["actions"]}
+        assert "create" in acts and acts["create"]["keys"] == ["", ""], (pid, acts.get("create"))
+    assert api("/api/bind?profile=generic&action=create&slot=0&key=P")[1]["ok"]
+    assert api("/api/reset?profile=generic")[1]["ok"]
     # manual mode switch only for profiles with a vehicle mode (current title: RE2 -> none)
     assert api("/api/layer?l=1")[1]["ok"] is False
     assert api("/api/global?notify_mode=1")[1]["ok"] and api("/api/state")[1]["config"]["notify_mode"] == 1

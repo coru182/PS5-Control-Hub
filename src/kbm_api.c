@@ -53,9 +53,16 @@ int kbm_config_bind(KbmConfig *c, const char *profile, const char *action, int s
         for (int i = 0; i < p->n; ++i) {
             for (int s = 0; s < 2; ++s) {
                 if (&p->a[i] == a && s == slot) continue;
-                /* only actions that can be active at the same time compete for a key */
+                /* Actions compete for a key when they'd fight over it on foot: same mode,
+                 * or an on-foot action against an "every mode" one. A car/bike/plane key
+                 * can also stay on an "every mode" action (issue #6): in that vehicle
+                 * the vehicle action wins, everywhere else the other one still works
+                 * (kbm_profile_to_mapping), so RMB can walk forward and be the gas. */
                 int la = a->layer, lb = p->a[i].layer;
-                if (la != lb && la != KBM_LAYER_BOTH && lb != KBM_LAYER_BOTH) continue;
+                int fight = la == lb ||
+                            (la == KBM_LAYER_BOTH && lb == KBM_LAYER_FOOT) ||
+                            (lb == KBM_LAYER_BOTH && la == KBM_LAYER_FOOT);
+                if (!fight) continue;
                 if (p->a[i].key[s] == code) {
                     p->a[i].key[s] = 0;
                     if (moved_from && mf_n && !moved_from[0]) snprintf(moved_from, mf_n, "%s", p->a[i].id);
@@ -64,6 +71,26 @@ int kbm_config_bind(KbmConfig *c, const char *profile, const char *action, int s
         }
     }
     a->key[slot] = code;
+    return 0;
+}
+
+int kbm_config_shadowed(const KbmConfig *c, const char *profile, const char *action, uint8_t code,
+                        char *other, size_t n) {
+    if (other && n) other[0] = 0;
+    KbmProfile *p = kbm_config_profile((KbmConfig *)c, profile);
+    KbmAction *a = kbm_profile_action(p, action);
+    if (!a || !code) return 0;
+    for (int i = 0; i < p->n; ++i) {
+        const KbmAction *o = &p->a[i];
+        if (o == a || o->layer == a->layer) continue;
+        /* a vehicle-mode key hides an "every mode" action in that mode (and the other way round) */
+        int la = a->layer, lb = o->layer;
+        if (!((la == KBM_LAYER_BOTH && lb != KBM_LAYER_FOOT) || (lb == KBM_LAYER_BOTH && la != KBM_LAYER_FOOT))) continue;
+        if (o->key[0] == code || o->key[1] == code) {
+            if (other && n) snprintf(other, n, "%s", o->id);
+            return 1;
+        }
+    }
     return 0;
 }
 
@@ -222,7 +249,11 @@ int kbm_api_command(KbmApi *api, const char *path, const KbmQuery *q, char *out,
             code = reply(out, n, 0, "unknown profile/action/slot", NULL, NULL); goto done;
         }
         api->config_changed(api->user);
-        code = reply(out, n, 1, NULL, moved[0] ? "moved_from" : NULL, moved[0] ? moved : NULL);
+        char shared[KBM_ID_LEN];
+        if (!moved[0] && kbm_config_shadowed(c, pid, act, (uint8_t)k, shared, sizeof(shared)))
+            code = reply(out, n, 1, NULL, "shared_with", shared);
+        else
+            code = reply(out, n, 1, NULL, moved[0] ? "moved_from" : NULL, moved[0] ? moved : NULL);
     } else if (!strcmp(path, "/api/capture")) {
         const char *act = kbm_query_get(q, "action");
         int slot = 0; get_int(q, "slot", &slot);

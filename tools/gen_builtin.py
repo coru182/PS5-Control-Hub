@@ -16,12 +16,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 MAX_ACTIONS = 64
-AUTO_ACTIONS = 5          # 4 movement + PS button, added to every profile
+AUTO_ACTIONS = 6          # 4 movement + PS button + Create, added to every profile
 LABEL_MAX = 47            # bytes, KbmAction.label is 48
 
 BTN = {"L3": 0x2, "R3": 0x4, "OPTIONS": 0x8, "DPAD_UP": 0x10, "DPAD_RIGHT": 0x20, "DPAD_DOWN": 0x40,
        "DPAD_LEFT": 0x80, "L2": 0x100, "R2": 0x200, "L1": 0x400, "R1": 0x800, "TRIANGLE": 0x1000,
        "CIRCLE": 0x2000, "CROSS": 0x4000, "SQUARE": 0x8000, "PS": 0x10000, "TOUCHPAD": 0x100000,
+       "CREATE": 0x1,
        "LS_UP": 1 << 32, "LS_DOWN": 1 << 33, "LS_LEFT": 1 << 34, "LS_RIGHT": 1 << 35,
        "MODE_TOGGLE": 1 << 36, "MODE_CYCLE": 1 << 37, "NONE": 0}
 RESERVED = {"F8", "F9", "F10", "F11", "F12"}
@@ -103,7 +104,7 @@ def load_profile(path, kind):
     if not re.fullmatch(r"[a-z0-9_]{1,23}", pid):
         die(f"{path}: id '{pid}' must be [a-z0-9_]{{1,23}}")
     acts = d.get("actions") or die(f"{path}: no actions")
-    auto = 0 if d.get("no_auto_move") else AUTO_ACTIONS
+    auto = 2 if d.get("no_auto_move") else AUTO_ACTIONS   # PS + Create are always added
     if len(acts) + auto > MAX_ACTIONS:
         die(f"{path}: {len(acts)} actions + {auto} automatic > {MAX_ACTIONS}")
     used, out = set(), []
@@ -145,6 +146,9 @@ def load_profile(path, kind):
         die(f"{path}: uses W/A/S/D on foot or the Windows keys (reserved for movement / PS button)")
     used.add("ps")
     out.append(("ps", "Botón PS", BTN["PS"], KEYS["LGUI"], KEYS["RGUI"], 2))
+    if "create" not in used and not any(m == BTN["CREATE"] for (_, _, m, _, _, _) in out):
+        used.add("create")   # issue #1: Create (Share) can always be bound, unbound by default
+        out.append(("create", "Create (Share)", BTN["CREATE"], 0, 0, 2))
     name = (d.get("name") or pid).strip()
     if len(name.encode("utf-8")) > 63:
         name = name.encode("utf-8")[:63].decode("utf-8", "ignore")

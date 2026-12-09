@@ -86,7 +86,9 @@ typedef struct {
     int pointer_mode;
     int layer;               /* KBM_LAYER_FOOT / KBM_LAYER_VEHICLE */
     int auto_layer;          /* 1 = the game tells on foot / vehicle (GTA VI): the in/out key doesn't switch,
-                              * the vehicle-mode key only cycles car / bike / aircraft while in a vehicle */
+                              * the vehicle-mode key only cycles modes while in a vehicle */
+    int in_vehicle;          /* auto_layer: the game says the player sits in something. The mode key then
+                              * cycles car -> bike -> aircraft -> on foot (a wheelchair, issue #2) -> car */
     /* mouse_dpad: accumulated counts and the current D-pad step */
     int32_t dpad_ax, dpad_ay;
     uint64_t dpad_last_move, dpad_until, dpad_next;

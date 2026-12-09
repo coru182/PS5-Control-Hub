@@ -318,7 +318,7 @@ es: {
   as_missing:"Para activarlo, copiá ps5-control-hub.elf (sin número de versión) a /data/etaHEN/payloads/ por FTP. Si ahí hay un ps5-kbm-bridge.elf viejo, borralo.",
   hz_note:"En uso: {hz} Hz. El mouse se convierte por velocidad, así que la sensación es la misma a cualquier frecuencia; más Hz solo baja la latencia.",
   forget:"Olvidar", no_titles:"Todavía no cambiaste el perfil de ningún juego. Cada juego usa su perfil automático (o la plantilla de su género; los que no reconozco, el perfil por defecto ★).",
-  err:"Error: ", moved:"Esa tecla estaba en «{a}»; se la saqué de ahí", noconn:"Sin conexión con Control Hub", press_now:"Apretá la tecla nueva en el teclado de la PS5",
+  err:"Error: ", moved:"Esa tecla estaba en «{a}»; se la saqué de ahí", shared:"«{a}» también usa esa tecla: en ese vehículo manda la del vehículo; a pie y en los demás, la que vale para todos", noconn:"Sin conexión con Control Hub", press_now:"Apretá la tecla nueva en el teclado de la PS5",
   cap_timeout:"No se apretó ninguna tecla (10 s)", cap_cancel:"Captura cancelada", cap_ok:"Asignada: ",
   confirm_reset:"¿Restaurar las teclas y ajustes de fábrica de este perfil?", confirm_stop:"¿Detener Control Hub? Se borra el mando virtual."
 },
@@ -397,7 +397,7 @@ en: {
   as_missing:"To enable it, copy ps5-control-hub.elf (without the version number) to /data/etaHEN/payloads/ over FTP. If an old ps5-kbm-bridge.elf is there, delete it.",
   hz_note:"In use: {hz} Hz. The mouse is converted by speed, so it feels the same at any rate; more Hz only lowers latency.",
   forget:"Forget", no_titles:"You haven't changed any game's profile yet. Each game uses its automatic profile (or its genre template; games I don't recognise use the default profile ★).",
-  err:"Error: ", moved:"That key was on «{a}»; I removed it from there", noconn:"No connection to Control Hub", press_now:"Press the new key on the PS5 keyboard",
+  err:"Error: ", moved:"That key was on «{a}»; I removed it from there", shared:"«{a}» also uses that key: in that vehicle the vehicle action wins; on foot and everywhere else the all-modes one does", noconn:"No connection to Control Hub", press_now:"Press the new key on the PS5 keyboard",
   cap_timeout:"No key was pressed (10 s)", cap_cancel:"Capture cancelled", cap_ok:"Assigned: ",
   confirm_reset:"Restore this profile's factory keys and settings?", confirm_stop:"Stop Control Hub? The virtual controller will be removed."
 }};
@@ -416,10 +416,10 @@ const KEYNAMES = {
     ISO_BACKSLASH:"\\ (ISO)",PAGEUP:"Page Up",PAGEDOWN:"Page Down",DELETE:"Delete",INSERT:"Insert",HOME:"Home",END:"End"}};
 const OUTNAMES = {
   es: {CROSS:"✕",CIRCLE:"○",SQUARE:"□",TRIANGLE:"△",L1:"L1",R1:"R1",L2:"L2",R2:"R2",L3:"L3",R3:"R3",
-    OPTIONS:"Options",TOUCHPAD:"Touchpad",PS:"Botón PS",DPAD_UP:"Cruceta ↑",DPAD_DOWN:"Cruceta ↓",DPAD_LEFT:"Cruceta ←",
+    OPTIONS:"Options",TOUCHPAD:"Touchpad",PS:"Botón PS",CREATE:"Create (Share)",DPAD_UP:"Cruceta ↑",DPAD_DOWN:"Cruceta ↓",DPAD_LEFT:"Cruceta ←",
     DPAD_RIGHT:"Cruceta →",LS_UP:"Stick izq. ↑",LS_DOWN:"Stick izq. ↓",LS_LEFT:"Stick izq. ←",LS_RIGHT:"Stick izq. →",MODE_TOGGLE:"modo a pie ↔ vehículo",MODE_CYCLE:"siguiente modo"},
   en: {CROSS:"✕",CIRCLE:"○",SQUARE:"□",TRIANGLE:"△",L1:"L1",R1:"R1",L2:"L2",R2:"R2",L3:"L3",R3:"R3",
-    OPTIONS:"Options",TOUCHPAD:"Touchpad",PS:"PS button",DPAD_UP:"D-pad ↑",DPAD_DOWN:"D-pad ↓",DPAD_LEFT:"D-pad ←",
+    OPTIONS:"Options",TOUCHPAD:"Touchpad",PS:"PS button",CREATE:"Create (Share)",DPAD_UP:"D-pad ↑",DPAD_DOWN:"D-pad ↓",DPAD_LEFT:"D-pad ←",
     DPAD_RIGHT:"D-pad →",LS_UP:"Left stick ↑",LS_DOWN:"Left stick ↓",LS_LEFT:"Left stick ←",LS_RIGHT:"Left stick →",MODE_TOGGLE:"on foot ↔ vehicle mode",MODE_CYCLE:"next mode"}};
 
 const t = (k, vars) => { let s = (STR[L] && STR[L][k]) || STR.es[k] || k; if (vars) for (const v in vars) s = s.replace("{" + v + "}", vars[v]); return s; };
@@ -452,6 +452,9 @@ async function call(path, params){
     else if(j.moved_from){
       const a = (profile().actions || []).find(x => x.id === j.moved_from);
       toast(t("moved", {a: a ? alabel(a) : j.moved_from}));
+    } else if(j.shared_with){
+      const a = (profile().actions || []).find(x => x.id === j.shared_with);
+      toast(t("shared", {a: a ? alabel(a) : j.shared_with}));
     }
     await refresh(true);
     return j;
@@ -568,7 +571,7 @@ function renderRef(){
   if (!show) return;
   const cur = r.layer || 0;
   const ICONS = [["TRIANGLE","△"],["SQUARE","□"],["CROSS","✕"],["CIRCLE","○"],["L1","L1"],["R1","R1"],["L2","L2"],["R2","R2"],
-    ["L3","L3"],["R3","R3"],["L3+R3","L3+R3"],["TOUCHPAD","Touchpad"],["OPTIONS","Options"],
+    ["L3","L3"],["R3","R3"],["L3+R3","L3+R3"],["TOUCHPAD","Touchpad"],["OPTIONS","Options"],["CREATE","Create"],
     ["DPAD_UP","D-pad ↑"],["DPAD_DOWN","D-pad ↓"],["DPAD_LEFT","D-pad ←"],["DPAD_RIGHT","D-pad →"]];
   const cards = ICONS.map(([tok, sym]) => {
     const keys = [];

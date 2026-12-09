@@ -107,3 +107,7 @@ int kbm_api_diag(KbmApi *api, char *buf, size_t n);
  * actions of that profile (writes that action's id into moved_from). 0 ok, -1 err. */
 int kbm_config_bind(KbmConfig *c, const char *profile, const char *action, int slot,
                     uint8_t code, char *moved_from, size_t mf_n);
+/* 1 if another action of a different mode already uses that key (an "every mode" action
+ * and a car/bike/plane one): both keep it, the mode one wins in its mode. */
+int kbm_config_shadowed(const KbmConfig *c, const char *profile, const char *action, uint8_t code,
+                        char *other, size_t n);
