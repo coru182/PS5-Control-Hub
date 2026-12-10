@@ -13,6 +13,7 @@
 #include "../src/kbm_wheel.h"
 #include "../src/kbm_migrate.h"
 #include "../src/kbm_hidfix.h"
+#include "../src/kbm_dsoff.h"
 #include <sys/stat.h>
 #include <unistd.h>
 int gta6_test_learned(uint32_t vt);
@@ -950,6 +951,35 @@ static void test_hid_fixes(void) {
     assert(kbm_keyboard_ignore(4, 0));
 }
 
+/* v0.22: real DualSense ids from the kernel log, each turned off at most once */
+static void test_ds_off(void) {
+    KbmDevEvent e; KbmDsTracker t; memset(&t, 0, sizeof(t));
+    /* Ghostcontrol's own virtual device line: never a candidate */
+    assert(kbm_dev_parse_klog("[MBus] DEVICE_ADDED type:1 subType:22 capabilityBattery:0 DeviceId:0x30000000a", &e));
+    assert(e.event == KBM_DEV_ADDED && e.id == 0x30000000aull && e.subtype == 22 && e.battery == 0);
+    assert(!kbm_ds_track(&t, &e) && !kbm_ds_pick(&t));
+    /* a wheel / keyboard: no battery */
+    assert(kbm_dev_parse_klog("DEVICE_ADDED subType:5 capabilityBattery:0 deviceId=0x2000000b1", &e) && !kbm_ds_track(&t, &e));
+    /* the real DualSense */
+    assert(kbm_dev_parse_klog("mbus: DEVICE_ADDED subType:1 capabilityBattery:1 DeviceId:0x10000002f other", &e));
+    assert(kbm_ds_track(&t, &e) && t.n_on == 1 && kbm_ds_pick(&t) == 0x10000002full);
+    assert(!kbm_ds_track(&t, &e));                          /* same line twice */
+    kbm_ds_mark_done(&t, 0x10000002full);
+    assert(!kbm_ds_pick(&t) && kbm_ds_is_done(&t, 0x10000002full));
+    /* the user turns it off and on again: left alone */
+    assert(kbm_dev_parse_klog("DEVICE_REMOVED DeviceId:0x10000002f", &e) && e.event == KBM_DEV_REMOVED);
+    assert(kbm_ds_track(&t, &e) && t.n_on == 0);
+    assert(kbm_dev_parse_klog("DEVICE_ADDED subType:1 capabilityBattery:1 DeviceId:0x10000002f", &e) && kbm_ds_track(&t, &e));
+    assert(!kbm_ds_pick(&t));
+    /* a second controller is still picked */
+    assert(kbm_dev_parse_klog("DEVICE_ADDED subType:1 capabilityBattery:1 DeviceId:0x100000030", &e) && kbm_ds_track(&t, &e));
+    assert(kbm_ds_pick(&t) == 0x100000030ull);
+    /* lines that aren't device events */
+    assert(!kbm_dev_parse_klog("DEVICE_ADDED without an id", &e));
+    assert(!kbm_dev_parse_klog("something DeviceId:0x10", &e));
+    assert(!kbm_dev_parse_klog(NULL, &e));
+}
+
 static void test_settings_move(void) {
     char root[] = "/tmp/kbm_migrate_XXXXXX";
     assert(mkdtemp(root));
@@ -998,6 +1028,7 @@ int main(void) {
     test_logitech_wheel();
     test_settings_move();
     test_hid_fixes();
-    puts("PASS: keys, RE2R/Requiem defaults, combos, wheel, rate-independent mouse, capture, config INI/JSON, title DB + auto profile, vehicle layers, PS5 menu profile, stick shaping + dead-zone finder, HID parser, custom profiles import/export, Xbox pads, two keyboard/mouse devices, Logitech wheel, settings folder move, non-boot mouse/keyboard reports");
+    test_ds_off();
+    puts("PASS: keys, RE2R/Requiem defaults, combos, wheel, rate-independent mouse, capture, config INI/JSON, title DB + auto profile, vehicle layers, PS5 menu profile, stick shaping + dead-zone finder, HID parser, custom profiles import/export, Xbox pads, two keyboard/mouse devices, Logitech wheel, settings folder move, non-boot mouse/keyboard reports, DualSense off tracker");
     return 0;
 }

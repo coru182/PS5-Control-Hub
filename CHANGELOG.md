@@ -2,6 +2,13 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## v0.22: turn the DualSense off by itself (test)
+
+- **New setting (off by default, under General): *Turn my DualSense off when I use a wheel or controller*.** While a real DualSense is on, games listen to it and ignore the wheel or controller. With this on, once a wheel or controller is in use and the virtual DualSense is up, Control Hub asks the PS5 to disconnect the real one, the same way the Accessories menu does. Each controller is turned off at most once per session: press its PS button to turn it back on, and Control Hub leaves it alone.
+- It uses Ghostcontrol's `sceMbusDisconnectDevice` call in SceShellUI, and finds the DualSense from the PS5's own "device added" log lines. If the DualSense was already on when Control Hub started, it may not be found; then turn it off and on once, or off by hand as before.
+- The log (`/data/ghostpad/gc_status.log`) now lists those device lines (`DEV ...`), also in the diagnostics ELF, so it can be fixed from a log if your PS5 writes them differently.
+- **Not tested on a console yet.** If anything goes wrong, turn the setting off: everything else works as in v0.21.1.
+
 ## v0.21.1: fixes from GitHub issues
 
 - **Create (Share) can be bound** in every profile, under the new *Create (Share)* action (unbound by default). ([#1](https://github.com/coru182/PS5-Control-Hub/issues/1))

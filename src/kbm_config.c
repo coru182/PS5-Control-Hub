@@ -414,6 +414,7 @@ int kbm_config_parse(KbmConfig *c, const char *text) {
             else if (!strcmp(k, "wheel_adz")) c->wheel_adz = clampi(iv, 0, 50);
             else if (!strcmp(k, "wheel_pedal_adz")) c->wheel_pedal_adz = clampi(iv, 0, 50);
             else if (!strcmp(k, "wheel_reverse")) c->wheel_reverse = iv ? 1 : 0;
+            else if (!strcmp(k, "ds_auto_off")) c->ds_auto_off = iv ? 1 : 0;
             else if (!strcmp(k, "release_on_exit")) c->release_on_exit = iv ? 1 : 0;
             else if (!strcmp(k, "native_switch")) c->native_switch = iv ? 1 : 0;
             else if (!strcmp(k, "auto_native")) c->auto_native = iv ? 1 : 0;
@@ -466,9 +467,9 @@ int kbm_config_write(const KbmConfig *c, char *buf, size_t n) {
     buf[0] = 0;
     outf(&o, "# PS5 Control Hub config (v2). Editable from http://<PS5-IP>:8099\n"
              "# Only profiles you changed are stored; the rest come built into the bridge.\n");
-    outf(&o, "[global]\ninject_hz=%d\nauto_activate=%d\nrelease_on_exit=%d\nnative_switch=%d\nauto_native=%d\nidle_exit_min=%d\nopen_settings_on_launch=%d\npointer_sens=%d\nlang=%s\nnotify_mode=%d\ngame_hooks=%d\nf12_toggle=%d\nwheel_ffb=%d\nwheel_spring=%d\nwheel_car=%d\nwheel_bike=%d\nwheel_air=%d\nwheel_adz=%d\nwheel_pedal_adz=%d\nwheel_reverse=%d\ndefault_profile=%s\n\n",
+    outf(&o, "[global]\ninject_hz=%d\nauto_activate=%d\nrelease_on_exit=%d\nnative_switch=%d\nauto_native=%d\nidle_exit_min=%d\nopen_settings_on_launch=%d\npointer_sens=%d\nlang=%s\nnotify_mode=%d\ngame_hooks=%d\nf12_toggle=%d\nwheel_ffb=%d\nwheel_spring=%d\nwheel_car=%d\nwheel_bike=%d\nwheel_air=%d\nwheel_adz=%d\nwheel_pedal_adz=%d\nwheel_reverse=%d\nds_auto_off=%d\ndefault_profile=%s\n\n",
          c->inject_hz, c->auto_activate, c->release_on_exit, c->native_switch, c->auto_native, c->idle_exit_min, c->open_settings_on_launch, c->pointer_sens, kbm_lang_code(c->lang), c->notify_mode, c->game_hooks, c->f12_toggle,
-         c->wheel_ffb, c->wheel_spring, c->wheel_car, c->wheel_bike, c->wheel_air, c->wheel_adz, c->wheel_pedal_adz, c->wheel_reverse, c->default_profile);
+         c->wheel_ffb, c->wheel_spring, c->wheel_car, c->wheel_bike, c->wheel_air, c->wheel_adz, c->wheel_pedal_adz, c->wheel_reverse, c->ds_auto_off, c->default_profile);
     outf(&o, "[titles]\n");
     for (int i = 0; i < c->n_titles; ++i) outf(&o, "%s=%s\n", c->titles[i].tid, c->titles[i].target);
     for (int i = 0; i < c->n_profiles; ++i) {
@@ -555,11 +556,11 @@ int kbm_config_json(const KbmConfig *c, const char *edit, char *buf, size_t n) {
     kbm_json_fmt(&j, "{\"inject_hz\":%d,\"effective_hz\":%d,\"auto_activate\":%d,\"release_on_exit\":%d,"
                  "\"native_switch\":%d,\"auto_native\":%d,\"idle_exit_min\":%d,\"open_settings_on_launch\":%d,\"pointer_sens\":%d,"
                  "\"title_db\":%d,\"lang\":\"%s\",\"notify_mode\":%d,\"game_hooks\":%d,\"f12_toggle\":%d,"
-                 "\"wheel_ffb\":%d,\"wheel_spring\":%d,\"wheel_car\":%d,\"wheel_bike\":%d,\"wheel_air\":%d,\"wheel_adz\":%d,\"wheel_pedal_adz\":%d,\"wheel_reverse\":%d,"
+                 "\"wheel_ffb\":%d,\"wheel_spring\":%d,\"wheel_car\":%d,\"wheel_bike\":%d,\"wheel_air\":%d,\"wheel_adz\":%d,\"wheel_pedal_adz\":%d,\"wheel_reverse\":%d,\"ds_auto_off\":%d,"
                  "\"default_profile\":", c->inject_hz, kbm_config_effective_hz(c),
                  c->auto_activate, c->release_on_exit, c->native_switch, c->auto_native, c->idle_exit_min,
                  c->open_settings_on_launch, c->pointer_sens, KBM_TITLE_COUNT, kbm_lang_code(c->lang), c->notify_mode, c->game_hooks, c->f12_toggle,
-                 c->wheel_ffb, c->wheel_spring, c->wheel_car, c->wheel_bike, c->wheel_air, c->wheel_adz, c->wheel_pedal_adz, c->wheel_reverse);
+                 c->wheel_ffb, c->wheel_spring, c->wheel_car, c->wheel_bike, c->wheel_air, c->wheel_adz, c->wheel_pedal_adz, c->wheel_reverse, c->ds_auto_off);
     kbm_json_str(&j, c->default_profile);
     kbm_json_raw(&j, ",\"titles\":[");
     for (int i = 0; i < c->n_titles; ++i) {

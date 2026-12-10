@@ -2,6 +2,13 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.22: apagar el DualSense solo (prueba)
+
+- **Ajuste nuevo (apagado por defecto, en General): *Apagar mi DualSense cuando uso un volante o un mando*.** Mientras un DualSense real está prendido, los juegos le hacen caso a él y no al volante o mando. Con esto activado, cuando hay un volante o mando en uso y el DualSense virtual está listo, Control Hub le pide a la PS5 que desconecte el real, como hace el menú Accesorios. Cada control se apaga como mucho una vez por sesión: si apretás su botón PS para prenderlo, Control Hub no lo vuelve a tocar.
+- Usa la llamada `sceMbusDisconnectDevice` de Ghostcontrol dentro de SceShellUI, y encuentra el DualSense en las líneas de "dispositivo agregado" que escribe la PS5. Si el DualSense ya estaba prendido cuando arrancó Control Hub, puede que no lo encuentre; en ese caso apagalo y prendelo una vez, o apagalo a mano como antes.
+- El log (`/data/ghostpad/gc_status.log`) ahora muestra esas líneas (`DEV ...`), también en el ELF de diagnóstico, así se puede corregir con un log si tu PS5 las escribe distinto.
+- **Todavía sin probar en consola.** Si algo sale mal, desactivá el ajuste: todo lo demás funciona como en la v0.21.1.
+
 ## v0.21.1: arreglos de reportes en GitHub
 
 - **Se puede asignar Create (Share)** en todos los perfiles, con la acción nueva *Create (Share)* (sin tecla por defecto). ([#1](https://github.com/coru182/PS5-Control-Hub/issues/1))

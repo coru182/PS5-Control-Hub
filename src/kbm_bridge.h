@@ -31,5 +31,11 @@ void kbm_bridge_set_paused(int on);
 void kbm_bridge_set_vda(int created);
 /* Stops threads; hands the receiver back if release_on_exit. Blocks <= 3 s. */
 void kbm_bridge_shutdown(void);
+/* v0.22 (opt-in setting ds_auto_off): every kernel log line goes here; when a real
+ * DualSense should be turned off, take_dsoff returns its device id (0 = nothing to do)
+ * and the caller reports what sceMbusDisconnectDevice returned. */
+void kbm_bridge_klog_line(const char *line);
+uint64_t kbm_bridge_take_dsoff(void);
+void kbm_bridge_dsoff_result(uint64_t id, int rc);
 /* Pick the Spanish or English text for user-facing messages. */
 const char *kbm_tr(const char *es, const char *en);

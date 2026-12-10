@@ -193,6 +193,7 @@ td.out{color:var(--dim);font-size:13px;white-space:nowrap}
     <label class="check"><input type="checkbox" id="notmode"> <span data-i18n="opt_notmode"></span></label>
     <label class="check"><input type="checkbox" id="hooks"> <span data-i18n="opt_hooks"></span></label>
     <label class="check"><input type="checkbox" id="f12tog"> <span data-i18n="opt_f12tog"></span></label>
+    <label class="check"><input type="checkbox" id="dsoff"> <span data-i18n="opt_dsoff"></span></label>
     <div id="autostartRow">
     <label class="check"><input type="checkbox" id="autostart"> <span data-i18n="opt_autostart"></span></label>
     <p class="muted" id="autostartNote" style="margin:0 0 8px 26px"></p>
@@ -259,6 +260,7 @@ es: {
   opt_rel:"Al salir (F12, o Shift+F12 en el modo de F12 si/no), devolver el teclado/mouse a la PS5",
   opt_autostart:"Iniciar automáticamente al cargar etaHEN",
   opt_notmode:"Avisar con una notificación al pasar de a pie a vehículo (GTA)",
+  opt_dsoff:"Apagar mi DualSense cuando uso un volante o un mando (prueba). Mientras está prendido, el juego le hace caso a él y no a Control Hub. Su botón PS lo vuelve a prender",
   opt_f12tog:"F12 prende y apaga teclado y mouse (vuelves a tu DualSense sin cerrar Control Hub). Shift+F12 cierra Control Hub",
   st_standby:"En espera: pulsa F12 en el juego para usar teclado y mouse", st_paused12:"Teclado y mouse apagados: juega con tu DualSense (F12 para volver)",
   act_btn:"Usar teclado y mouse", launched_by:"iniciado por {who}",
@@ -268,7 +270,7 @@ es: {
   g6_in:"en vehículo", g6_out:"a pie", v_stick:"Stick derecho (modo stick, F7)", stick_on:"Modo stick (minijuegos)", stick_off:"Volver a puntería 1:1",
   h_ref:"Qué tecla es cada botón",
   h_wheel:"Volante", w_ffb:"Ajustar el giro del volante según el vehículo y su resorte de centrado",
-  w_ds:"Si acá se mueve pero el juego no responde, apagá tu DualSense (botón PS > Accesorios > tu control > Apagar): mientras está prendido, el juego le hace caso a él y no al volante.",
+  w_ds:"Si acá se mueve pero el juego no responde, apagá tu DualSense (botón PS > Accesorios > tu control > Apagar): mientras está prendido, el juego le hace caso a él y no al volante. También podés activar «Apagar mi DualSense…» en General.",
   wspring:"Resorte de centrado", wcar:"Giro en autos (de tope a tope)", wbike:"Giro en motos y bicis", wair:"Giro en aviones y helicópteros",
   wadz:"Anti zona muerta de la dirección", wpadz:"Anti zona muerta de los pedales", w_rev:"Palanca H en R: el acelerador va marcha atrás",
   w_note:"Los juegos que no son GTA usan el giro de autos. Si al girar apenas el volante el auto ya dobla mucho, bajá la anti zona muerta; si hay que girar bastante antes de que doble, subila.",
@@ -338,6 +340,7 @@ en: {
   opt_rel:"On exit (F12, or Shift+F12 in F12 on/off mode), hand the keyboard/mouse back to the PS5",
   opt_autostart:"Start automatically when etaHEN loads",
   opt_notmode:"Show a notification when switching between on foot and vehicle (GTA)",
+  opt_dsoff:"Turn my DualSense off when I use a wheel or controller (test). While it's on, games listen to it instead of Control Hub. Its PS button turns it back on",
   opt_f12tog:"F12 turns keyboard & mouse on and off (back to your DualSense without closing Control Hub). Shift+F12 closes Control Hub",
   st_standby:"Standby: press F12 in game to use keyboard & mouse", st_paused12:"Keyboard & mouse off: play with your DualSense (F12 to come back)",
   act_btn:"Use keyboard & mouse", launched_by:"started by {who}",
@@ -347,7 +350,7 @@ en: {
   g6_in:"in a vehicle", g6_out:"on foot", v_stick:"Right stick (stick mode, F7)", stick_on:"Stick mode (minigames)", stick_off:"Back to 1:1 aim",
   h_ref:"Which key is each button",
   h_wheel:"Steering wheel", w_ffb:"Set the wheel's rotation for each vehicle and its centering spring",
-  w_ds:"If it moves here but the game doesn't respond, turn your DualSense off (PS button > Accessories > your controller > Turn Off): while it's on, the game listens to it instead of the wheel.",
+  w_ds:"If it moves here but the game doesn't respond, turn your DualSense off (PS button > Accessories > your controller > Turn Off): while it's on, the game listens to it instead of the wheel. Or turn on «Turn my DualSense off…» under General.",
   wspring:"Centering spring", wcar:"Rotation in cars (lock to lock)", wbike:"Rotation on motorbikes and bicycles", wair:"Rotation in planes and helicopters",
   wadz:"Steering anti-deadzone", wpadz:"Pedal anti-deadzone", w_rev:"H-shifter in R: the gas pedal reverses",
   w_note:"Games other than GTA use the car rotation. If a tiny turn of the wheel already steers a lot, lower the anti-deadzone; if you have to turn a fair bit before the car steers, raise it.",
@@ -675,7 +678,7 @@ function renderConfig(){
   $("idle").value = String([0,15,30,60].includes(c.idle_exit_min) ? c.idle_exit_min : 0);
   $("openpage").checked = !!c.open_settings_on_launch;
   $("psens").value = c.pointer_sens; $("psens_o").textContent = c.pointer_sens;
-  $("auto").checked = !!c.auto_activate; $("nat").checked = !!c.native_switch; $("autonat").checked = !!c.auto_native; $("notmode").checked = !!c.notify_mode; $("hooks").checked = !!c.game_hooks; $("f12tog").checked = !!c.f12_toggle; $("rel").checked = !!c.release_on_exit;
+  $("auto").checked = !!c.auto_activate; $("nat").checked = !!c.native_switch; $("autonat").checked = !!c.auto_native; $("notmode").checked = !!c.notify_mode; $("hooks").checked = !!c.game_hooks; $("f12tog").checked = !!c.f12_toggle; $("dsoff").checked = !!c.ds_auto_off; $("rel").checked = !!c.release_on_exit;
   $("hzNote").textContent = t("hz_note", {hz: c.effective_hz});
   WHEEL_SLIDERS.forEach(([id, k, u]) => { $(id).value = c[k]; $(id + "_o").textContent = c[k] + u; });
   $("wffb").checked = !!c.wheel_ffb; $("wrev").checked = !!c.wheel_reverse;
@@ -776,6 +779,7 @@ $("autonat").onchange = e => call("/api/global", {auto_native: e.target.checked?
 $("notmode").onchange = e => call("/api/global", {notify_mode: e.target.checked?1:0});
 $("hooks").onchange = e => call("/api/global", {game_hooks: e.target.checked?1:0});
 $("f12tog").onchange = e => call("/api/global", {f12_toggle: e.target.checked?1:0});
+$("dsoff").onchange = e => call("/api/global", {ds_auto_off: e.target.checked?1:0});
 $("rel").onchange = e => call("/api/global", {release_on_exit: e.target.checked?1:0});
 $("autostart").onchange = e => call("/api/autostart", {on: e.target.checked?1:0});
 $("idle").onchange = e => call("/api/global", {idle_exit_min: e.target.value});

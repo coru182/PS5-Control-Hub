@@ -26,6 +26,7 @@
 #include "kbm_wheel.h"
 #include "kbm_migrate.h"
 #include "kbm_hidfix.h"
+#include "kbm_dsoff.h"
 #include "controller_xbox.h"   /* Ghostcontrol: GIP handshake + Xbox One input parsing */
 
 #include <arpa/inet.h>
@@ -42,6 +43,7 @@
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/sysctl.h>
 #include <time.h>
 #include <unistd.h>
 #include <dev/usb/usb.h>
@@ -52,7 +54,7 @@
 #ifndef KBM_DIAG_ONLY
 #define KBM_DIAG_ONLY 0
 #endif
-#define KBM_VERSION "0.21.1"
+#define KBM_VERSION "0.22"
 
 extern void ghostpad_status_log(const char *fmt, ...);
 #define KLOG(...) ghostpad_status_log("[KBM] " __VA_ARGS__)
@@ -506,6 +508,8 @@ static int api_set_autostart(void *u, int on, char *msg, size_t n) {
     refresh_autostart();
     return rc;
 }
+
+static void ds_check_locked(void);   /* real DualSense off, below */
 
 /* ---------------------------------------------------------------- GTA VI */
 /* The game tells on foot / in a vehicle (read only, see kbm_gta6.c); the layer follows.
@@ -2095,6 +2099,9 @@ static void *watch_thread(void *unused) {
         if (dirty) save_config();
         if ((tick % 30) == 0) update_ip();
         if ((tick % 5) == 0) refresh_autostart();
+        pthread_mutex_lock(&g_lock);
+        ds_check_locked();
+        pthread_mutex_unlock(&g_lock);
         snprintf(last, sizeof(last), "%s", tid);
         first = 0;
         ++tick;
@@ -2125,6 +2132,106 @@ static void *watch_thread(void *unused) {
     return NULL;
 }
 
+/* ---------------------------------------------------------------- real DualSense off (v0.22, opt-in) */
+/* See kbm_dsoff.h. g_dsoff_req hands one device id to the Ghostcontrol main loop, which
+ * calls shellui_pad_disconnect_device() (SceShellUI) and reports back. */
+static KbmDsTracker g_ds;
+static uint64_t g_dsoff_req, g_dsoff_busy;
+static int g_dev_lines_logged, g_ds_noid_logged;
+
+static void ds_line_locked(const char *line, const char *src) {
+    if (!strstr(line, "DEVICE_")) return;
+    if (g_dev_lines_logged < 60) {             /* learn the real format from testers' logs */
+        ++g_dev_lines_logged;
+        KLOG("DEV %s: %.300s\n", src, line);
+    }
+    KbmDevEvent e;
+    if (!kbm_dev_parse_klog(line, &e)) return;
+    if (kbm_ds_track(&g_ds, &e)) {
+        KLOG("DEV real controller %s: 0x%llx (battery=%d subType=%d)%s, %d connected\n",
+             e.event == KBM_DEV_ADDED ? "on" : "off", (unsigned long long)e.id, e.battery, e.subtype,
+             e.event == KBM_DEV_ADDED && kbm_ds_is_done(&g_ds, e.id) ? " - turned on again by the user: left alone" : "",
+             g_ds.n_on);
+        g_rt.ds_seen = g_ds.n_on;
+    }
+}
+
+void kbm_bridge_klog_line(const char *line) {
+    if (!line) return;
+    pthread_mutex_lock(&g_lock);
+    ds_line_locked(line, "klog");
+    pthread_mutex_unlock(&g_lock);
+}
+
+/* Controllers connected before Control Hub started: look for their lines in the kernel
+ * message buffer, if the PS5 offers it. Only logged; harmless when missing. */
+static void ds_scan_msgbuf(void) {
+    size_t len = 0;
+    if (sysctlbyname("kern.msgbuf", NULL, &len, NULL, 0) != 0 || !len) {
+        KLOG("DEV kern.msgbuf not available (errno %d): only controllers turned on from now are seen\n", errno);
+        return;
+    }
+    if (len > (1u << 20)) len = 1u << 20;
+    char *b = (char *)malloc(len + 1);
+    if (!b) return;
+    if (sysctlbyname("kern.msgbuf", b, &len, NULL, 0) != 0) { KLOG("DEV kern.msgbuf read errno %d\n", errno); free(b); return; }
+    b[len] = 0;
+    int lines = 0;
+    pthread_mutex_lock(&g_lock);
+    for (char *p = b; p && *p;) {
+        char *nl = strchr(p, '\n');
+        if (nl) *nl = 0;
+        if (strstr(p, "DEVICE_")) { ++lines; ds_line_locked(p, "msgbuf"); }
+        p = nl ? nl + 1 : NULL;
+    }
+    int n = g_ds.n_on;
+    pthread_mutex_unlock(&g_lock);
+    KLOG("DEV kern.msgbuf: %u bytes, %d device lines, %d real controller(s) connected\n", (unsigned)len, lines, n);
+    free(b);
+}
+
+/* Once a second: a wheel or controller is in use, the virtual DualSense is up and the
+ * setting is on -> ask for the next real controller to be turned off. */
+static void ds_check_locked(void) {
+    if (KBM_DIAG_ONLY || !g_cfg.ds_auto_off || !g_rt.vda || g_rt.paused) return;
+    if (!g_rt.wheel && !g_pad.connected) return;
+    if (g_dsoff_req || g_dsoff_busy) return;
+    uint64_t id = kbm_ds_pick(&g_ds);
+    if (!id) {
+        if (!g_ds_noid_logged) {
+            g_ds_noid_logged = 1;
+            KLOG("DEV ds_auto_off: no real controller known (turned on before Control Hub started?)\n");
+        }
+        return;
+    }
+    g_dsoff_req = id;
+    KLOG("DEV ds_auto_off: asking to turn off 0x%llx\n", (unsigned long long)id);
+}
+
+uint64_t kbm_bridge_take_dsoff(void) {
+    pthread_mutex_lock(&g_lock);
+    uint64_t id = g_dsoff_req;
+    g_dsoff_req = 0;
+    g_dsoff_busy = id;
+    pthread_mutex_unlock(&g_lock);
+    return id;
+}
+
+void kbm_bridge_dsoff_result(uint64_t id, int rc) {
+    pthread_mutex_lock(&g_lock);
+    kbm_ds_mark_done(&g_ds, id);                /* never twice, whatever happened */
+    g_dsoff_busy = 0;
+    if (rc == 0) ++g_rt.ds_off;
+    pthread_mutex_unlock(&g_lock);
+    KLOG("DEV ds_auto_off: 0x%llx -> %d\n", (unsigned long long)id, rc);
+    if (rc == 0)
+        NOTIFY("%s", kbm_tr("Control Hub: apague tu DualSense para que el juego use el volante o mando. Boton PS lo vuelve a prender",
+                            "Control Hub: turned your DualSense off so the game uses the wheel or controller. Its PS button turns it back on"));
+    else
+        NOTIFY("%s", kbm_tr("Control Hub: no pude apagar tu DualSense. Apagalo a mano (boton PS > Accesorios)",
+                            "Control Hub: couldn't turn your DualSense off. Turn it off by hand (PS button > Accessories)"));
+}
+
 /* ---------------------------------------------------------------- public */
 int kbm_bridge_start(kbm_inject_cb inject, kbm_notify_cb notify) {
     if (!inject) return -1;
@@ -2144,6 +2251,7 @@ int kbm_bridge_start(kbm_inject_cb inject, kbm_notify_cb notify) {
     }
     load_config();
     read_launch_hint();
+    ds_scan_msgbuf();
     {
         int id = -1;
         int rc = sceSystemServiceParamGetInt(KBM_SYS_PARAM_LANG, &id);

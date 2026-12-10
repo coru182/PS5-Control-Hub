@@ -62,6 +62,8 @@ typedef struct {
     int wheel_gas, wheel_brake, wheel_clutch;   /* live: 0..100 */
     int wheel_gear;         /* 0 = N, 1..6, 7 = R */
     int paused;             /* F6: virtual DualSense deleted, a real DualSense plays */
+    int ds_seen;            /* real controllers (with a battery) Control Hub saw connected */
+    int ds_off;             /* of those, turned off by Control Hub this session */
     int f12_toggle;         /* effective F12 mode this session: 1 = on / off, Shift+F12 quits */
     char launched_by[32];   /* launcher that asked for this session's mode ("" = none) */
 } KbmRuntime;

@@ -77,6 +77,7 @@ typedef struct {
     int wheel_adz;        /* steering anti-deadzone, % */
     int wheel_pedal_adz;  /* pedal anti-deadzone, % */
     int wheel_reverse;    /* H-shifter in R: gas pedal reverses */
+    int ds_auto_off;      /* 1 = turn the real DualSense off when a wheel or controller is in use (v0.22, test) */
     char default_profile[KBM_ID_LEN];   /* for games the database doesn't know */
     int n_titles;
     KbmTitleRule titles[KBM_MAX_TITLES];

@@ -16,7 +16,7 @@ FILE_NAMES = ["hid_boot.c", "hid_boot.h", "kbm_engine.c", "kbm_engine.h",
               "kbm_usbfs.c", "kbm_usbfs.h", "kbm_keys.c", "kbm_keys.h",
               "kbm_config.c", "kbm_config.h", "kbm_builtin_gen.c", "kbm_builtin_gen.h", "kbm_api.c", "kbm_api.h",
               "kbm_http.c", "kbm_http.h", "kbm_webui_gen.h",
-              "kbm_bridge.c", "kbm_bridge.h", "kbm_custom.c", "kbm_profiles_io.c", "kbm_profiles_io.h", "kbm_pad.c", "kbm_pad.h", "kbm_wheel.c", "kbm_wheel.h", "kbm_gta6.c", "kbm_gta6.h", "kbm_migrate.c", "kbm_migrate.h", "kbm_hidfix.c", "kbm_hidfix.h"]
+              "kbm_bridge.c", "kbm_bridge.h", "kbm_custom.c", "kbm_profiles_io.c", "kbm_profiles_io.h", "kbm_pad.c", "kbm_pad.h", "kbm_wheel.c", "kbm_wheel.h", "kbm_gta6.c", "kbm_gta6.h", "kbm_migrate.c", "kbm_migrate.h", "kbm_hidfix.c", "kbm_hidfix.h", "kbm_dsoff.c", "kbm_dsoff.h"]
 
 
 def replace_once(text: str, old: str, new: str, filename: str) -> str:
@@ -54,6 +54,9 @@ static void klog_drain(void) {
 
 '''
     main = replace_once(main, marker, callback + marker, 'gc_main.c')
+    # v0.22: every device line of the kernel log also goes to Control Hub (real DualSense ids).
+    main = replace_once(main, 'static void parse_klog_line(const char *line) {\n',
+                        'static void parse_klog_line(const char *line) {\n    kbm_bridge_klog_line(line);\n', 'gc_main.c')
     # Never signal arbitrary PIDs from stale /data/ghostpad/gc_main.pid.
     old_start = main.find('    /* Kill previous instance */')
     old_end = main.find('    /* Init slots */', old_start)
@@ -170,6 +173,16 @@ static void klog_drain(void) {
                 }
             }
         }
+        if (!KBM_DIAG_ONLY && vda_created) {
+            /* v0.22 opt-in: turn a real DualSense off so the game uses the wheel / controller */
+            uint64_t dsid = kbm_bridge_take_dsoff();
+            if (dsid) {
+                gp_log("KBM: turning off real controller 0x%llx (sceMbusDisconnectDevice in SceShellUI)\\n", (unsigned long long)dsid);
+                int rc = shellui_pad_disconnect_device(dsid);
+                gp_log("KBM: turn off 0x%llx -> %d\\n", (unsigned long long)dsid, rc);
+                kbm_bridge_dsoff_result(dsid, rc);
+            }
+        }
         if ((tick % 300) == 0)
             gp_log("KBM: alive tick=%d VDA=%d diag=%d idle_s=%u\\n", tick, vda_created,
                    KBM_DIAG_ONLY, kbm_bridge_idle_seconds());
@@ -200,7 +213,7 @@ def patched_makefile(mk: str) -> str:
                       'CFLAGS  += $(KBM_CFLAGS) -D__PROSPERO__', 'Makefile')
     mk = replace_once(mk,
             'SRC := gc_main.c shellui_pad.c usb_helpers.c controller_nintendo.c controller_xbox.c',
-            'SRC := gc_main.c shellui_pad.c usb_helpers.c controller_nintendo.c controller_xbox.c kbm_engine.c hid_boot.c kbm_usbfs.c kbm_keys.c kbm_config.c kbm_builtin_gen.c kbm_api.c kbm_http.c kbm_bridge.c kbm_custom.c kbm_profiles_io.c kbm_pad.c kbm_wheel.c kbm_gta6.c kbm_migrate.c kbm_hidfix.c',
+            'SRC := gc_main.c shellui_pad.c usb_helpers.c controller_nintendo.c controller_xbox.c kbm_engine.c hid_boot.c kbm_usbfs.c kbm_keys.c kbm_config.c kbm_builtin_gen.c kbm_api.c kbm_http.c kbm_bridge.c kbm_custom.c kbm_profiles_io.c kbm_pad.c kbm_wheel.c kbm_gta6.c kbm_migrate.c kbm_hidfix.c kbm_dsoff.c',
             'Makefile')
     mk = replace_once(mk, 'LDFLAGS += -lScePad -lSceUserService',
                       'LDFLAGS += -lScePad -lSceUserService -lSceSystemService', 'Makefile')

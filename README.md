@@ -86,7 +86,7 @@ With no game open it uses the PS5 menu profile. If the game supports keyboard an
 
 ## Something not working?
 
-- **The settings page shows your device working but the game ignores it** → turn your DualSense off (step 4).
+- **The settings page shows your device working but the game ignores it** → turn your DualSense off (step 4), or try *Turn my DualSense off when I use a wheel or controller* under General (new in v0.22, still a test).
 - **The keyboard or mouse stopped responding** → **F8**, or *Reconnect keyboard and mouse* on the page.
 - **First time on a new console** → try `ps5-control-hub-diag-vXXX.elf` first. It only reads and logs to `/data/ghostpad/gc_status.log`, never creates the virtual controller, and quits after 5 minutes.
 - **Anything else** → *Export diagnostics* on the settings page and attach it to a [GitHub issue](https://github.com/coru182/PS5-Control-Hub/issues/new/choose).
