@@ -2,6 +2,12 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## v0.23: keyboard and mouse from a PC, over the network
+
+- **Play with a PC's keyboard and mouse, nothing plugged into the PS5.** Turn on *Keyboard and mouse from a PC* under General, then open `http://PS5-IP:8099/play` in Chrome or Edge on the PC and click. The page goes full screen and sends every key and mouse move to Control Hub over a WebSocket (port 8100), which treats them like a USB keyboard and mouse: profiles, F-keys, GTA VI 1:1 aim. Hold Esc to get the mouse back. Off by default, because anyone on your network could use it; one PC at a time. ([#8](https://github.com/coru182/PS5-Control-Hub/issues/8))
+- **The PS5's "keyboard/mouse disconnected" message is explained.** When Control Hub takes them, the PS5 says they were disconnected; Control Hub now adds a note that this is normal. If the PS5 keeps its own driver on them, a notification asks for the log. ([#7](https://github.com/coru182/PS5-Control-Hub/issues/7))
+- PC tests of the WebSocket handshake, frames and messages, and an end-to-end test against the real server. **Not tested on console yet.**
+
 ## v0.22: turn the DualSense off by itself (test)
 
 - **New setting (off by default, under General): *Turn my DualSense off when I use a wheel or controller*.** While a real DualSense is on, games listen to it and ignore the wheel or controller. With this on, once a wheel or controller is in use and the virtual DualSense is up, Control Hub asks the PS5 to disconnect the real one, the same way the Accessories menu does. Each controller is turned off at most once per session: press its PS button to turn it back on, and Control Hub leaves it alone.

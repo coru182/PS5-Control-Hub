@@ -102,6 +102,8 @@ static void handle(int fd) {
     if (strcmp(method, "GET")) { respond(fd, 400, "text/plain", "GET or POST only", 16); return; }
     if (!strcmp(target, "/") || !strcmp(target, "/index.html")) {
         respond(fd, 200, "text/html; charset=utf-8", KBM_WEBUI_HTML, sizeof(KBM_WEBUI_HTML) - 1);
+    } else if (!strcmp(target, "/play") || !strcmp(target, "/play.html")) {
+        respond(fd, 200, "text/html; charset=utf-8", KBM_PLAY_HTML, sizeof(KBM_PLAY_HTML) - 1);
     } else if (!strcmp(target, "/api/state")) {
         KbmQuery q;
         kbm_query_parse(qs, &q);

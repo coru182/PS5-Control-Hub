@@ -21,6 +21,7 @@
 | | Dispositivo | Qué obtenés | Probado en una PS5 |
 |:-:|---|---|:-:|
 | ⌨️ 🖱️ | **Teclado y mouse**: casi cualquier par USB, o un receptor inalámbrico para los dos | Puntería con el mouse que se siente igual a 30, 60 o 120 fps, teclas de PC en cada juego | ✅ |
+| 💻 | **El teclado y mouse de una PC, por tu red**: abrí `http://IP-DE-LA-PS5:8099/play` en un navegador de la PC | Lo mismo que un par USB, sin enchufar nada a la PS5. Antes activalo en General | 🧪 |
 | 🎮 | **Mandos de Xbox**: Xbox One, Series, Elite y Xbox 360, por cable USB | Solos o junto con el teclado y el mouse | 🧪 |
 | 🏎️ | **Volantes**: Thrustmaster T300 RS / T-GT II, Logitech G29 / G923 (versiones PlayStation), Hori Racing Wheel Apex | Dirección, pedales y botones; el giro del volante sigue al vehículo. Soporte básico: todavía sin force feedback del juego | ✅ T300 RS<br>🧪 los otros |
 

@@ -21,6 +21,7 @@
 | | Device | What you get | Tried on a PS5 |
 |:-:|---|---|:-:|
 | ⌨️ 🖱️ | **Keyboard and mouse**: nearly any USB pair, or one wireless receiver for both | Mouse aim that feels the same at 30, 60 or 120 fps, PC-style keys in each game | ✅ |
+| 💻 | **A PC's keyboard and mouse, over your network**: open `http://PS5-IP:8099/play` in a browser on the PC | The same as a USB pair, nothing plugged into the PS5. Turn it on under General first | 🧪 |
 | 🎮 | **Xbox controllers**: Xbox One, Series, Elite and Xbox 360, on a USB cable | Works alone or together with the keyboard and mouse | 🧪 |
 | 🏎️ | **Racing wheels**: Thrustmaster T300 RS / T-GT II, Logitech G29 / G923 (PlayStation versions), Hori Racing Wheel Apex | Steering, pedals and buttons; the wheel's rotation follows the vehicle. Basic support: no force feedback from the game yet | ✅ T300 RS<br>🧪 others |
 

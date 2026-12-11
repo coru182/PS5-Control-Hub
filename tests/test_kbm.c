@@ -14,6 +14,7 @@
 #include "../src/kbm_migrate.h"
 #include "../src/kbm_hidfix.h"
 #include "../src/kbm_dsoff.h"
+#include "../src/kbm_netin.h"
 #include <sys/stat.h>
 #include <unistd.h>
 int gta6_test_learned(uint32_t vt);
@@ -980,6 +981,40 @@ static void test_ds_off(void) {
     assert(!kbm_dev_parse_klog(NULL, &e));
 }
 
+/* issue #8: WebSocket pieces of the keyboard/mouse-from-a-PC server */
+static void test_netin(void) {
+    uint8_t d[20];
+    kbm_sha1((const uint8_t *)"abc", 3, d);
+    assert(d[0] == 0xa9 && d[1] == 0x99 && d[19] == 0x9d);        /* a9993e36...9cd0d89d */
+    char longmsg[] = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
+    kbm_sha1((const uint8_t *)longmsg, strlen(longmsg), d);
+    assert(d[0] == 0x84 && d[1] == 0x98 && d[19] == 0xf1);        /* 84983e44...e54670f1 */
+    char acc[32];
+    kbm_ws_accept("dGhlIHNhbXBsZSBub25jZQ==", acc);                 /* RFC 6455 example */
+    assert(!strcmp(acc, "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="));
+    char key[64];
+    assert(kbm_ws_find_key("GET / HTTP/1.1\r\nHost: x\r\nsec-websocket-key: abc==\r\n\r\n", key, sizeof(key)) && !strcmp(key, "abc=="));
+    assert(!kbm_ws_find_key("GET / HTTP/1.1\r\n\r\n", key, sizeof(key)));
+    /* masked binary frame "K" + 8 bytes */
+    uint8_t msg[9] = {'K', 0x02, 0, 0x1a, 0, 0, 0, 0, 0}, mask[4] = {1, 2, 3, 4}, fr[64];
+    fr[0] = 0x82; fr[1] = 0x80 | 9; memcpy(fr + 2, mask, 4);
+    for (int i = 0; i < 9; ++i) fr[6 + i] = msg[i] ^ mask[i & 3];
+    KbmWsFrame f;
+    assert(kbm_ws_parse(fr, 5, 256, &f) == 0);                     /* incomplete */
+    assert(kbm_ws_parse(fr, 15, 256, &f) == 1 && f.opcode == 2 && f.payload_len == 9 && f.header_len == 6);
+    uint8_t out[8];
+    assert(kbm_net_decode(fr + 6, 9, out) == KBM_NET_KEYS && out[0] == 0x02 && out[2] == 0x1a);
+    uint8_t um[3] = {0x82, 0x01, 'P'};
+    assert(kbm_ws_parse(um, 3, 256, &f) == -1);                    /* unmasked: rejected */
+    const uint8_t m[7] = {'M', 0x01, 0x2c, 0x01, 0xff, 0xff, 0xff};  /* left button, dx 300, dy -1, wheel -1 */
+    assert(kbm_net_decode(m, 7, out) == KBM_NET_MOUSE && out[0] == 1 && out[3] == 0xff && out[4] == 0x2c && out[5] == 1 && out[6] == 0xff && out[7] == 0xff);
+    KbmMouseFmt mf; memset(&mf, 0, sizeof(mf)); mf.mode = KBM_MFMT_HID16; mf.known = 1;
+    uint8_t b4[4]; int sw;
+    assert(kbm_mouse_fix(&mf, out, 8, b4, &sw) && b4[1] == 127 && (int8_t)b4[2] == -1 && (int8_t)b4[3] == -1);
+    assert(kbm_net_decode((const uint8_t *)"P", 1, out) == KBM_NET_PING);
+    assert(kbm_net_decode((const uint8_t *)"K12", 3, out) == -1 && kbm_net_decode((const uint8_t *)"X", 1, out) == -1);
+}
+
 static void test_settings_move(void) {
     char root[] = "/tmp/kbm_migrate_XXXXXX";
     assert(mkdtemp(root));
@@ -1029,6 +1064,7 @@ int main(void) {
     test_settings_move();
     test_hid_fixes();
     test_ds_off();
-    puts("PASS: keys, RE2R/Requiem defaults, combos, wheel, rate-independent mouse, capture, config INI/JSON, title DB + auto profile, vehicle layers, PS5 menu profile, stick shaping + dead-zone finder, HID parser, custom profiles import/export, Xbox pads, two keyboard/mouse devices, Logitech wheel, settings folder move, non-boot mouse/keyboard reports, DualSense off tracker");
+    test_netin();
+    puts("PASS: keys, RE2R/Requiem defaults, combos, wheel, rate-independent mouse, capture, config INI/JSON, title DB + auto profile, vehicle layers, PS5 menu profile, stick shaping + dead-zone finder, HID parser, custom profiles import/export, Xbox pads, two keyboard/mouse devices, Logitech wheel, settings folder move, non-boot mouse/keyboard reports, DualSense off tracker, LAN keyboard/mouse protocol");
     return 0;
 }

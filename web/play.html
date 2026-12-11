@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PS5 Control Hub · Play from this PC</title>
+<style>
+:root{--bg:#0d1326;--card:#16203f;--ink:#e8eeff;--mut:#9fb0dd;--acc:#5b9bff;--ok:#3ecf8e;--bad:#ff6b6b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+#pad{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;cursor:pointer}
+.box{max-width:640px;width:100%;background:var(--card);border:1px solid #2b3a6e;border-radius:16px;padding:28px}
+h1{margin:0 0 6px;font-size:26px}
+h1 span{color:var(--acc)}
+p{margin:10px 0;color:var(--mut)}
+#st{display:inline-block;margin-top:8px;padding:6px 12px;border-radius:999px;background:#22305c;font-weight:600}
+#st.ok{background:rgba(62,207,142,.18);color:var(--ok)}
+#st.bad{background:rgba(255,107,107,.15);color:var(--bad)}
+#go{margin-top:18px;font-size:20px;font-weight:700;color:#fff}
+kbd{background:#22305c;border-radius:5px;padding:1px 6px;font-size:14px}
+body.live .box{opacity:.12}
+</style>
+</head>
+<body>
+<div id="pad"><div class="box">
+  <h1>PS5 Control <span>Hub</span></h1>
+  <p id="t_intro"></p>
+  <div id="st"></div>
+  <div id="go"></div>
+  <p id="t_keys"></p>
+</div></div>
+<script>
+"use strict";
+const EN = !/^es/i.test(navigator.language || "");
+const T = EN ? {
+  intro: "Use this PC's keyboard and mouse on the PS5. Click below: the page goes full screen and takes the mouse and keyboard. Hold Esc to get them back.",
+  go: "Click to play", again: "Click to continue",
+  keys: "The Windows key is the PS button. Keyboard shortcuts (F6–F12) work as on a USB keyboard.",
+  connecting: "Connecting…", ok: "Connected to the PS5", off: "Not connected. On the settings page, turn on “Keyboard and mouse from a PC” under General, then reload this page.",
+} : {
+  intro: "Usá el teclado y el mouse de esta PC en la PS5. Hacé clic abajo: la página pasa a pantalla completa y toma el mouse y el teclado. Mantené Esc para recuperarlos.",
+  go: "Clic para jugar", again: "Clic para seguir",
+  keys: "La tecla Windows es el botón PS. Los atajos (F6–F12) funcionan como con un teclado USB.",
+  connecting: "Conectando…", ok: "Conectado a la PS5", off: "Sin conexión. En la página de ajustes, activá «Teclado y mouse desde una PC» en General y recargá esta página.",
+};
+const $ = id => document.getElementById(id);
+$("t_intro").textContent = T.intro; $("t_keys").textContent = T.keys; $("go").textContent = T.go;
+document.title = EN ? "PS5 Control Hub · Play from this PC" : "PS5 Control Hub · Jugar desde esta PC";
+document.documentElement.lang = EN ? "en" : "es";
+
+/* KeyboardEvent.code -> USB HID usage (keyboard page) */
+const HID = {Enter:40,Escape:41,Backspace:42,Tab:43,Space:44,Minus:45,Equal:46,BracketLeft:47,BracketRight:48,Backslash:49,IntlHash:50,
+  Semicolon:51,Quote:52,Backquote:53,Comma:54,Period:55,Slash:56,CapsLock:57,PrintScreen:70,ScrollLock:71,Pause:72,Insert:73,Home:74,
+  PageUp:75,Delete:76,End:77,PageDown:78,ArrowRight:79,ArrowLeft:80,ArrowDown:81,ArrowUp:82,NumLock:83,NumpadDivide:84,NumpadMultiply:85,
+  NumpadSubtract:86,NumpadAdd:87,NumpadEnter:88,Numpad0:98,NumpadDecimal:99,IntlBackslash:100,ContextMenu:101,IntlRo:135,IntlYen:137};
+for (let i = 0; i < 26; i++) HID["Key" + String.fromCharCode(65 + i)] = 4 + i;
+for (let i = 1; i <= 9; i++) { HID["Digit" + i] = 29 + i; HID["Numpad" + i] = 88 + i; }
+HID.Digit0 = 39;
+for (let i = 1; i <= 12; i++) HID["F" + i] = 57 + i;
+const MOD = {ControlLeft:1,ShiftLeft:2,AltLeft:4,MetaLeft:8,ControlRight:16,ShiftRight:32,AltRight:64,MetaRight:128,OSLeft:8,OSRight:128};
+
+let ws = null, live = false, mods = 0, keys = [], btn = 0;
+function status(cls, txt) { const s = $("st"); s.className = cls; s.textContent = txt; }
+function send(a) { if (ws && ws.readyState === 1) ws.send(new Uint8Array(a)); }
+function sendKeys() { const k = keys.slice(0, 6); while (k.length < 6) k.push(0); send([75, mods, 0, ...k]); }
+function sendMouse(dx, dy, wheel) {
+  const c = v => Math.max(-32767, Math.min(32767, Math.round(v)));
+  dx = c(dx); dy = c(dy);
+  send([77, btn & 31, dx & 255, (dx >> 8) & 255, dy & 255, (dy >> 8) & 255, wheel & 255]);
+}
+function releaseAll() { mods = 0; keys = []; btn = 0; sendKeys(); sendMouse(0, 0, 0); }
+
+function connect() {
+  status("", T.connecting);
+  ws = new WebSocket("ws://" + location.hostname + ":8100/");
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => status("ok", T.ok);
+  ws.onclose = () => { status("bad", T.off); ws = null; setTimeout(() => { if (!ws) connect(); }, 3000); };
+}
+connect();
+setInterval(() => send([80]), 1000);
+
+function start() {
+  const el = document.documentElement;
+  const fs = el.requestFullscreen ? el.requestFullscreen() : Promise.resolve();
+  Promise.resolve(fs).catch(() => {}).then(() => {
+    if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock().catch(() => {});
+    el.requestPointerLock && el.requestPointerLock();
+  });
+}
+$("pad").addEventListener("click", () => { if (!live) start(); });
+document.addEventListener("pointerlockchange", () => {
+  live = document.pointerLockElement === document.documentElement;
+  document.body.classList.toggle("live", live);
+  if (!live) { releaseAll(); $("go").textContent = T.again; }
+});
+window.addEventListener("blur", () => { if (live || keys.length || mods) releaseAll(); });
+
+function key(e, down) {
+  if (!live) return;
+  e.preventDefault();
+  const m = MOD[e.code];
+  if (m) { mods = down ? mods | m : mods & ~m; sendKeys(); return; }
+  const u = HID[e.code];
+  if (!u) return;
+  const i = keys.indexOf(u);
+  if (down && i < 0) keys.push(u);
+  else if (!down && i >= 0) keys.splice(i, 1);
+  else return;
+  sendKeys();
+}
+document.addEventListener("keydown", e => key(e, true));
+document.addEventListener("keyup", e => key(e, false));
+
+const moveEvt = "onpointerrawupdate" in window ? "pointerrawupdate" : "mousemove";
+document.addEventListener(moveEvt, e => { if (live && (e.movementX || e.movementY)) sendMouse(e.movementX, e.movementY, 0); });
+function buttons(e) { if (!live) return; e.preventDefault(); btn = e.buttons & 31; sendMouse(0, 0, 0); }
+document.addEventListener("mousedown", buttons);
+document.addEventListener("mouseup", buttons);
+document.addEventListener("contextmenu", e => { if (live) e.preventDefault(); });
+document.addEventListener("wheel", e => { if (!live) return; e.preventDefault(); if (e.deltaY) sendMouse(0, 0, e.deltaY > 0 ? -1 : 1); }, {passive: false});
+</script>
+</body>
+</html>

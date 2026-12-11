@@ -10,6 +10,7 @@
 #include <string.h>
 #include <unistd.h>
 #include "../src/kbm_http.h"
+#include "../src/kbm_netin.h"
 #include "../src/kbm_keys.h"
 #include "../src/kbm_profiles_io.h"
 
@@ -73,6 +74,18 @@ static void fake_activate(void *u) {
 }
 static int fake_diag(void *u, char *buf, size_t n) { (void)u; return snprintf(buf, n, "--- system ---\nfirmware: host test\n"); }
 
+/* issue #8: the real network keyboard/mouse server; reports only counted here */
+static int net_on(void *u) { (void)u; pthread_mutex_lock(&mu); int on = cfg.lan_input; pthread_mutex_unlock(&mu); return on; }
+static void net_rep(void *u, int kind, const uint8_t *r, size_t n) {
+    (void)u; (void)n;
+    pthread_mutex_lock(&mu); ++rt.lan_reports; pthread_mutex_unlock(&mu);
+    printf("LAN %s %02x %02x %02x %02x %02x %02x %02x %02x\n", kind == KBM_NET_KEYS ? "keys" : "mouse", r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]);
+    fflush(stdout);
+}
+static void net_conn(void *u, int on, const char *peer) {
+    (void)u; pthread_mutex_lock(&mu); snprintf(rt.lan_peer, sizeof(rt.lan_peer), "%s", on ? peer : ""); pthread_mutex_unlock(&mu);
+}
+
 int main(int argc, char **argv) {
     signal(SIGPIPE, SIG_IGN);
     int port = argc > 1 ? atoi(argv[1]) : 18099;
@@ -111,6 +124,11 @@ int main(int argc, char **argv) {
     }
     KbmApi api = { &cfg, &rt, NULL, lk, ul, changed, cap_start, cap_cancel, do_stop, fake_autostart, fake_pointer, fake_layer, pdir, fake_retake, fake_diag, fake_stick, fake_pause, fake_activate };
     if (kbm_http_start(port, &api) != 0) { perror("kbm_http_start"); return 1; }
+    {
+        KbmNetInCb cb = { NULL, net_on, net_rep, net_conn };
+        const char *np = getenv("KBM_NETIN_PORT");
+        if (kbm_netin_start(np ? atoi(np) : port + 1000, &cb) != 0) perror("kbm_netin_start (LAN test only)");
+    }
     printf("host_server listening on %d\n", port); fflush(stdout);
     while (!stop_flag) usleep(100000);
     printf("stop requested via API (changes=%d retakes=%d activations=%d)\n", changes, retakes, activations);

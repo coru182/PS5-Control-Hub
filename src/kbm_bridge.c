@@ -27,6 +27,7 @@
 #include "kbm_migrate.h"
 #include "kbm_hidfix.h"
 #include "kbm_dsoff.h"
+#include "kbm_netin.h"
 #include "controller_xbox.h"   /* Ghostcontrol: GIP handshake + Xbox One input parsing */
 
 #include <arpa/inet.h>
@@ -54,7 +55,7 @@
 #ifndef KBM_DIAG_ONLY
 #define KBM_DIAG_ONLY 0
 #endif
-#define KBM_VERSION "0.22"
+#define KBM_VERSION "0.23"
 
 extern void ghostpad_status_log(const char *fmt, ...);
 #define KLOG(...) ghostpad_status_log("[KBM] " __VA_ARGS__)
@@ -1094,6 +1095,17 @@ static void *device_thread(void *arg) {
             md = b >= 0 && ioctl(fd, USB_IFACE_DRIVER_ACTIVE, &b) == 0;
             if (!kd && !md) KLOG("TAKE %d: PS5 driver gone after %d reclaim(s)\n", g_take_count, k + 1);
         }
+        /* issue #7: the PS5's own "keyboard/mouse disconnected" notice is how a take looks */
+        static int take_notified, stuck_notified;
+        if ((kd || md) && !stuck_notified) {
+            stuck_notified = 1;
+            NOTIFY("%s", kbm_tr("Control Hub: la PS5 no suelta el teclado/mouse. Manda /data/ghostpad/gc_status.log en un reporte de GitHub",
+                                "Control Hub: the PS5 won't let go of the keyboard/mouse. Send /data/ghostpad/gc_status.log in a GitHub issue"));
+        } else if (!kd && !md && !take_notified && !KBM_DIAG_ONLY) {
+            take_notified = 1;
+            NOTIFY("%s", kbm_tr("Control Hub tomo el teclado y mouse (la PS5 avisa que se desconectaron: es normal)",
+                                "Control Hub took the keyboard and mouse (the PS5 says they disconnected: that's normal)"));
+        }
     }
     {
         int idx = 0;
@@ -2132,6 +2144,46 @@ static void *watch_thread(void *unused) {
     return NULL;
 }
 
+/* ---------------------------------------------------------------- keyboard and mouse from a PC (issue #8) */
+/* The browser page /play sends boot-style reports over a WebSocket (kbm_netin.c); they go
+ * through on_report like a USB device, as engine owner KBM_NET_OWNER. */
+#define KBM_NET_OWNER MAX_WORKERS
+static KbmSinkCtx g_net_ctx;
+static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uint64_t t_ns);
+
+static int net_enabled(void *u) {
+    (void)u;
+    pthread_mutex_lock(&g_lock);
+    int on = g_cfg.lan_input && !KBM_DIAG_ONLY;
+    pthread_mutex_unlock(&g_lock);
+    return on;
+}
+static void net_report(void *u, int kind, const uint8_t *r, size_t n) {
+    (void)u;
+    on_report(&g_net_ctx, kind == KBM_NET_KEYS ? KBM_KIND_KEYBOARD : KBM_KIND_MOUSE, r, (uint32_t)n, mono_ns());
+    pthread_mutex_lock(&g_lock);
+    ++g_rt.lan_reports;
+    pthread_mutex_unlock(&g_lock);
+}
+static void net_connected(void *u, int on, const char *peer) {
+    (void)u;
+    pthread_mutex_lock(&g_lock);
+    if (on) {
+        memset(&g_net_ctx, 0, sizeof(g_net_ctx));
+        g_net_ctx.owner = KBM_NET_OWNER;
+        g_net_ctx.mfmt.mode = KBM_MFMT_HID16;    /* 16-bit X/Y, large moves carried over */
+        g_net_ctx.mfmt.known = 1;
+        snprintf(g_rt.lan_peer, sizeof(g_rt.lan_peer), "%s", peer ? peer : "?");
+    } else {
+        kbm_disconnect(&g_engine, KBM_NET_OWNER);   /* release every key and button */
+        g_rt.lan_peer[0] = 0;
+    }
+    pthread_mutex_unlock(&g_lock);
+    KLOG("LAN: PC %s %s\n", peer ? peer : "?", on ? "connected" : "left");
+    if (on) NOTIFY2("Control Hub: teclado y mouse de la PC %s", "Control Hub: keyboard and mouse from PC %s", peer ? peer : "?");
+    else NOTIFY2("Control Hub: la PC %s se desconecto", "Control Hub: PC %s disconnected", peer ? peer : "?");
+}
+
 /* ---------------------------------------------------------------- real DualSense off (v0.22, opt-in) */
 /* See kbm_dsoff.h. g_dsoff_req hands one device id to the Ghostcontrol main loop, which
  * calls shellui_pad_disconnect_device() (SceShellUI) and reports back. */
@@ -2289,6 +2341,11 @@ int kbm_bridge_start(kbm_inject_cb inject, kbm_notify_cb notify) {
         return -5;
     }
     KLOG("settings server on port %d\n", KBM_HTTP_PORT);
+    {
+        KbmNetInCb cb = { NULL, net_enabled, net_report, net_connected };
+        if (kbm_netin_start(KBM_NETIN_PORT, &cb) == 0) KLOG("LAN keyboard/mouse server on port %d (setting lan_input)\n", KBM_NETIN_PORT);
+        else KLOG("LAN keyboard/mouse server :%d failed errno=%d\n", KBM_NETIN_PORT, errno);
+    }
 
     pthread_t a, b, c;
     if (pthread_create(&a, NULL, inject_thread, NULL) != 0) { g_running = 0; return -2; }
@@ -2370,5 +2427,6 @@ void kbm_bridge_shutdown(void) {
     }
     if (g_cfg_dirty) save_config();
     kbm_http_stop();
+    kbm_netin_stop();
     g_running = 0;
 }

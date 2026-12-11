@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.23: teclado y mouse desde una PC, por la red
+
+- **Jugá con el teclado y mouse de una PC, sin enchufar nada a la PS5.** Activá *Teclado y mouse desde una PC* en General, abrí `http://IP-DE-LA-PS5:8099/play` en Chrome o Edge en la PC y hacé clic. La página pasa a pantalla completa y manda cada tecla y movimiento del mouse a Control Hub por un WebSocket (puerto 8100), que los trata como un teclado y mouse USB: perfiles, teclas F, puntería 1:1 de GTA VI. Mantené Esc para recuperar el mouse. Viene apagado, porque cualquiera en tu red podría usarlo; una PC por vez. ([#8](https://github.com/coru182/PS5-Control-Hub/issues/8))
+- **Se explica el aviso de la PS5 "teclado/mouse desconectado".** Cuando Control Hub los toma, la PS5 dice que se desconectaron; ahora Control Hub agrega un aviso de que es normal. Si la PS5 no suelta su propio driver, una notificación pide el log. ([#7](https://github.com/coru182/PS5-Control-Hub/issues/7))
+- Pruebas en PC del handshake del WebSocket, los frames y los mensajes, y una prueba de punta a punta contra el servidor real. **Todavía sin probar en consola.**
+
 ## v0.22: apagar el DualSense solo (prueba)
 
 - **Ajuste nuevo (apagado por defecto, en General): *Apagar mi DualSense cuando uso un volante o un mando*.** Mientras un DualSense real está prendido, los juegos le hacen caso a él y no al volante o mando. Con esto activado, cuando hay un volante o mando en uso y el DualSense virtual está listo, Control Hub le pide a la PS5 que desconecte el real, como hace el menú Accesorios. Cada control se apaga como mucho una vez por sesión: si apretás su botón PS para prenderlo, Control Hub no lo vuelve a tocar.

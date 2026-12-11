@@ -160,6 +160,35 @@ try:
     assert st["config"]["f12_toggle"] == 0 and st["runtime"]["f12_toggle"] == 0 and st["runtime"]["launched_by"] == ""
     assert api("/api/global?f12_toggle=1")[1]["ok"] and api("/api/state")[1]["config"]["f12_toggle"] == 1
     assert api("/api/global?f12_toggle=0")[1]["ok"] and api("/api/state")[1]["config"]["f12_toggle"] == 0
+    # issue #8: keyboard and mouse from a PC over a WebSocket
+    import base64, socket as _s
+    page = urllib.request.urlopen(BASE + "/play", timeout=3).read().decode()
+    assert "ws://" in page and ":8100/" in page
+    def ws_open():
+        k = _s.create_connection(("127.0.0.1", PORT + 1000), timeout=3)
+        k.sendall(b"GET / HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                  b"Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n")
+        return k, k.recv(512).decode()
+    k, hs = ws_open(); k.close()
+    assert hs.startswith("HTTP/1.1 403"), hs                       # off by default
+    assert api("/api/global?lan_input=1")[1]["ok"] and api("/api/state")[1]["config"]["lan_input"] == 1
+    k, hs = ws_open()
+    assert hs.startswith("HTTP/1.1 101") and "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=" in hs, hs
+    def frame(p):
+        m = b"\x01\x02\x03\x04"
+        return bytes([0x82, 0x80 | len(p)]) + m + bytes(b ^ m[i % 4] for i, b in enumerate(p))
+    k.sendall(frame(b"K\x02\x00\x1a\x00\x00\x00\x00\x00") + frame(b"M\x01\x05\x00\xfb\xff\x00") + frame(b"P"))
+    for _ in range(50):
+        r = api("/api/state")[1]["runtime"]
+        if r["lan_reports"] >= 2: break
+        time.sleep(0.05)
+    assert r["lan_reports"] == 2 and r["lan_peer"] == "127.0.0.1", r
+    k.sendall(bytes([0x88, 0x80]) + b"\0\0\0\0"); k.close()
+    for _ in range(50):
+        if api("/api/state")[1]["runtime"]["lan_peer"] == "": break
+        time.sleep(0.05)
+    assert api("/api/state")[1]["runtime"]["lan_peer"] == ""
+    assert api("/api/global?lan_input=0")[1]["ok"]
     st = api("/api/state")[1]
     assert st["config"]["ds_auto_off"] == 0 and st["runtime"]["ds_seen"] == 0 and st["runtime"]["ds_off"] == 0
     assert api("/api/global?ds_auto_off=1")[1]["ok"] and api("/api/state")[1]["config"]["ds_auto_off"] == 1
@@ -184,7 +213,7 @@ try:
 
     ini = open(cfg_out).read()
     assert "notify_mode=1" in ini and "curve=40" in ini and "deadzone=24" in ini
-    assert "f12_toggle=0" in ini and "ds_auto_off=0" in ini
+    assert "f12_toggle=0" in ini and "ds_auto_off=0" in ini and "lan_input=0" in ini
     assert "lang=auto" in ini and "idle_exit_min=0" in ini and "ads_pct=220" in ini and "pointer_sens=50" in ini and "game_hooks=1" in ini and "wheel_car=720" in ini
     assert "PPSA04289=requiem" in ini and "[profile.re2r]" not in ini and "[profile.requiem]" in ini and "[profile.elden_ring]" not in ini and "key.heal=Q,H" in ini and "inject_hz=120" in ini
 

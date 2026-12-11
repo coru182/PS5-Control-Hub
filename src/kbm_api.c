@@ -110,6 +110,8 @@ static void rt_json(KbmJson *j, const KbmRuntime *r) {
     kbm_json_fmt(j, ",\"sys_lang\":\"%s\",\"lang\":\"%s\"", r->sys_lang ? kbm_lang_code(r->sys_lang) : "", kbm_lang_code(r->lang));
     kbm_json_raw(j, ",\"pad\":"); kbm_json_str(j, r->pad);
     kbm_json_fmt(j, ",\"paused\":%d,\"ds_seen\":%d,\"ds_off\":%d", r->paused, r->ds_seen, r->ds_off);
+    kbm_json_fmt(j, ",\"lan_reports\":%u,\"lan_peer\":", r->lan_reports);
+    kbm_json_str(j, r->lan_peer);
     kbm_json_fmt(j, ",\"f12_toggle\":%d,\"launched_by\":", r->f12_toggle); kbm_json_str(j, r->launched_by);
     kbm_json_fmt(j, ",\"stick_mode\":%d,\"gta6\":", r->stick_mode); kbm_json_str(j, r->gta6[0] ? r->gta6 : "off");
     kbm_json_fmt(j, ",\"gta6_vehicle\":%d,\"gta6_class\":\"%08x\"", r->gta6_vehicle, r->gta6_class);
@@ -301,6 +303,7 @@ int kbm_api_command(KbmApi *api, const char *path, const KbmQuery *q, char *out,
         if (get_int(q, "wheel_pedal_adz", &v)) c->wheel_pedal_adz = v < 0 ? 0 : v > 50 ? 50 : v;
         if (get_int(q, "wheel_reverse", &v)) c->wheel_reverse = v ? 1 : 0;
         if (get_int(q, "ds_auto_off", &v)) c->ds_auto_off = v ? 1 : 0;
+        if (get_int(q, "lan_input", &v)) c->lan_input = v ? 1 : 0;
         const char *lg = kbm_query_get(q, "lang");
         if (lg) c->lang = !strcmp(lg, "es") ? KBM_LANG_ES : !strcmp(lg, "en") ? KBM_LANG_EN : KBM_LANG_AUTO;
         if (get_int(q, "idle_exit_min", &v)) c->idle_exit_min = v < 0 ? 0 : (v > 240 ? 240 : v);
