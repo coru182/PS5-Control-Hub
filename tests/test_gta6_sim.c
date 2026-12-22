@@ -112,6 +112,37 @@ int main(void) {
     assert(gstate()->enabled == 2);                   /* GTA V PC follow cam hold after mouse look */
     gta6_learn_layer(0x0a2df1d8, KBM_LAYER_BIKE);
     assert(info().learned_layer == KBM_LAYER_BIKE);
+
+    /* v0.27 gear finder: read only, records only in a vehicle, unreadable pages flagged */
+    {
+        uint64_t veh = 0x300000000ull;
+        *map(veh + 0x40) = 3;                         /* "gear" */
+        map(veh + 0x2000);                            /* page 2 mapped, 1 and 3 not */
+        uint8_t before[0x2000]; size_t arena_used = next_pa;
+        memcpy(before, arena, sizeof(before));
+        char msg[160];
+        const char *gp = "gearscan_test.bin";
+        assert(gta6_gearscan(1, gp, msg, sizeof(msg)) == 1 && !strncmp(msg, "on|0|", 5));
+        gta6_note_input(200, 0, 128, 4);
+        for (int k = 0; k < 4; ++k) { *map(veh + 0x40) = (uint8_t)(3 + k); tick(1, 1, 1); tick(1, 1, 1); }   /* 250 ms apart */
+        set_vehicle(0, 0); tick(1, 1, 1); tick(1, 1, 1);   /* on foot: nothing recorded */
+        gta6_gearscan(-1, NULL, msg, sizeof(msg));
+        assert(!strncmp(msg, "on|4|", 5));
+        assert(gta6_gearscan(0, NULL, msg, sizeof(msg)) == 0 && !strncmp(msg, "off|4|", 6));
+        assert(next_pa == arena_used && !memcmp(before, arena, sizeof(before)));   /* nothing mapped or written */
+        FILE *fp = fopen(gp, "rb"); assert(fp);
+        GearScanHdr h; static uint8_t body[GTA6_SCAN_LEN]; int recs = 0;
+        while (fread(&h, sizeof(h), 1, fp) == 1) {
+            assert(h.magic == 0x31435347u && h.len == GTA6_SCAN_LEN && h.veh == veh && h.cls == 0x0a2df1d8);
+            assert(h.r2 == 200 && h.wheel_gear == 4 && h.page_bad == 0xA && h.seq == (uint32_t)recs);
+            assert(fread(body, GTA6_SCAN_LEN, 1, fp) == 1);
+            assert(body[0x40] == 3 + recs && body[0x1000] == 0xEE && body[0x2000] == 0 && body[0x3fff] == 0xEE);
+            ++recs;
+        }
+        fclose(fp); remove(gp);
+        assert(recs == 4);
+        set_vehicle(1, 0x0a2df1d8); tick(1, 1, 1);
+    }
     set_vehicle(1, 0x01000000);                       /* pointer outside .data.rel.ro: no class */
     tick(1, 1, 1);
     assert(info().in_vehicle == 1 && info().vehicle_class == 0);

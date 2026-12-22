@@ -66,6 +66,14 @@ static void fake_stick(void *u, int on) { (void)u; rt.stick_mode = on; }
 static void fake_pause(void *u, int on) { (void)u; rt.paused = on; }
 static int retakes = 0;
 static void fake_retake(void *u) { (void)u; ++retakes; }
+static int scan_on = 0;
+static int fake_gearscan(void *u, int a, char *m, size_t n) {
+    (void)u;
+    if (a == 1) { FILE *f = fopen("gearscan_host.bin", "wb"); if (f) { fwrite("GSC1test", 1, 8, f); fclose(f); } }
+    if (a >= 0) scan_on = a;
+    snprintf(m, n, "%s|%d|1|detect|1|0a2df1d8", scan_on ? "on" : "off", scan_on ? 7 : 0);
+    return scan_on;
+}
 static int activations = 0;
 static void fake_activate(void *u) {
     (void)u; pthread_mutex_lock(&mu); ++activations;
@@ -122,7 +130,7 @@ int main(int argc, char **argv) {
         snprintf(rt.status, sizeof(rt.status), "standby"); rt.vda = 0; rt.f12_toggle = 1;
         snprintf(rt.launched_by, sizeof(rt.launched_by), "GTAVI 60 FPS Patch");
     }
-    KbmApi api = { &cfg, &rt, NULL, lk, ul, changed, cap_start, cap_cancel, do_stop, fake_autostart, fake_pointer, fake_layer, pdir, fake_retake, fake_diag, fake_stick, fake_pause, fake_activate };
+    KbmApi api = { &cfg, &rt, NULL, lk, ul, changed, cap_start, cap_cancel, do_stop, fake_autostart, fake_pointer, fake_layer, pdir, fake_retake, fake_diag, fake_stick, fake_pause, fake_activate, fake_gearscan, "gearscan_host.bin" };
     if (kbm_http_start(port, &api) != 0) { perror("kbm_http_start"); return 1; }
     {
         KbmNetInCb cb = { NULL, net_on, net_rep, net_conn };

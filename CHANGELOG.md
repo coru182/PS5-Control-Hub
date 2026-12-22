@@ -2,6 +2,12 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## v0.27: GTA VI gear finder (test, read only)
+
+- New page **http://PS5-IP:8099/gearscan**: records the GTA VI car you're driving (a snapshot every 250 ms, with what Control Hub sent: throttle, brake, steering and the wheel's H-shifter gear), so we can find where the game keeps its gear, revs and throttle. That's step one toward a real manual gearbox for H-shifters like the TH8A.
+- **Read only:** nothing is written into the game, and it only records while you're in a vehicle on GTA VI v01.002.001. Start, Stop and Download buttons on the page; the file is `/data/ps5-control-hub/gearscan.bin` (up to 64 MB, about 16 minutes of driving).
+- `tools/gearscan_analyze.py` ranks the likely gear, rpm, throttle, brake and steering spots in a recording.
+
 ## v0.26: the switch combo turns the DualSense off too
 
 - **Holding Create + Options to go back to the wheel now also turns the DualSense off**, whether or not *Switch … by itself* is ticked. No more holding the DualSense's PS button for 10 seconds. If Control Hub doesn't know the DualSense (it was on before Control Hub started), a notification says to turn it off by hand once; after that it's known.

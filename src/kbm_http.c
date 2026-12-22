@@ -14,6 +14,8 @@
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
+#include <fcntl.h>
+#include <sys/stat.h>
 
 #ifndef MSG_NOSIGNAL
 #define MSG_NOSIGNAL 0
@@ -47,6 +49,63 @@ static void respond(int fd, int status, const char *ctype, const char *body, siz
         status, reason, ctype, len);
     send_all(fd, hdr, (size_t)h);
     if (len) send_all(fd, body, len);
+}
+
+/* v0.27 GTA VI gear finder page (read only diagnostics). Bilingual, no JS needed. */
+static void gearscan_page(int fd, const char *qs) {
+    KbmQuery q;
+    kbm_query_parse(qs, &q);
+    const char *act = kbm_query_get(&q, "do");
+    if (!g_api->gearscan) { respond(fd, 404, "text/plain", "not available", 13); return; }
+    int a = act && !strcmp(act, "start") ? 1 : act && !strcmp(act, "stop") ? 0 : -1;
+    char st[160] = {0};
+    g_api->gearscan(g_api->user, a, st, sizeof(st));
+    char on[8] = "off", gst[24] = "?", cls[16] = "";
+    unsigned snaps = 0, kb = 0;
+    int inveh = -1;
+    sscanf(st, "%7[^|]|%u|%u|%23[^|]|%d|%15s", on, &snaps, &kb, gst, &inveh, cls);
+    int running = !strcmp(on, "on");
+    const char *veh = inveh == 1 ? "in a vehicle / en un vehículo" : inveh == 0 ? "on foot / a pie" : "game not detected / juego no detectado";
+    int n = snprintf(g_body, sizeof(g_body),
+        "<!DOCTYPE html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+        "<meta http-equiv=refresh content='%s'><title>GTA VI gear finder</title>"
+        "<style>body{font:16px system-ui;background:#111;color:#eee;max-width:640px;margin:20px auto;padding:0 12px}"
+        "a.b{display:inline-block;padding:10px 16px;margin:6px 6px 6px 0;border-radius:8px;background:#2a6;color:#fff;text-decoration:none}"
+        "a.s{background:#a33}a.d{background:#36a}.k{color:#9ab}code{color:#fc6}</style></head><body>"
+        "<h2>GTA VI gear finder <span class=k>(read only / solo lectura)</span></h2>"
+        "<p>Recording / Grabando: <b>%s</b> &middot; snapshots: <b>%u</b> &middot; %u KB</p>"
+        "<p class=k>GTA VI: %s &middot; %s%s%s</p>"
+        "<p><a class=b href='/gearscan?do=start'>Start (new file) / Empezar</a>"
+        "<a class='b s' href='/gearscan?do=stop'>Stop / Parar</a>"
+        "<a class='b d' href='/gearscan.bin'>Download / Descargar gearscan.bin</a></p>"
+        "<p class=k>Only records while you sit in a vehicle. Nothing is written into the game. "
+        "Saved to <code>%s</code>.<br>Solo graba cuando estás en un vehículo. No escribe nada en el juego.</p>"
+        "</body></html>",
+        a >= 0 ? "0;url=/gearscan" : "2", running ? "ON" : "off", snaps, kb, gst, veh,
+        inveh == 1 && cls[0] ? " &middot; class " : "", inveh == 1 ? cls : "",
+        g_api->gearscan_file ? g_api->gearscan_file : "");
+    respond(fd, 200, "text/html; charset=utf-8", g_body, n > 0 ? (size_t)n : 0);
+}
+
+static void gearscan_file(int fd) {
+    int f = g_api->gearscan_file ? open(g_api->gearscan_file, O_RDONLY) : -1;
+    struct stat sb;
+    if (f < 0 || fstat(f, &sb)) { if (f >= 0) close(f); respond(fd, 404, "text/plain", "no recording yet", 16); return; }
+    char hdr[256];
+    int h = snprintf(hdr, sizeof(hdr), "HTTP/1.0 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: %lld\r\n"
+                     "Content-Disposition: attachment; filename=gearscan.bin\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+                     (long long)sb.st_size);
+    send_all(fd, hdr, (size_t)h);
+    struct timeval tv = { 15, 0 };
+    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+    long long left = sb.st_size;
+    while (left > 0) {
+        ssize_t r = read(f, g_body, sizeof(g_body));
+        if (r <= 0) break;
+        send_all(fd, g_body, (size_t)r);
+        left -= r;
+    }
+    close(f);
 }
 
 static void handle(int fd) {
@@ -110,6 +169,10 @@ static void handle(int fd) {
         int n = kbm_api_state_json(g_api, kbm_query_get(&q, "edit"), g_body, sizeof(g_body));
         if (n < 0) respond(fd, 500, "text/plain", "state too large", 15);
         else respond(fd, 200, "application/json", g_body, (size_t)n);
+    } else if (!strcmp(target, "/gearscan")) {
+        gearscan_page(fd, qs);
+    } else if (!strcmp(target, "/gearscan.bin")) {
+        gearscan_file(fd);
     } else if (!strcmp(target, "/api/diag")) {
         int n = kbm_api_diag(g_api, g_diag, sizeof(g_diag));
         respond(fd, 200, "text/plain; charset=utf-8", g_diag, n > 0 ? (size_t)n : 0);

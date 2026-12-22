@@ -255,6 +255,16 @@ try:
     assert api("/api/bind?profile=my_game&action=jump&slot=1&key=J")[1]["ok"]
 
     assert api("/api/retake")[1]["ok"]
+    # v0.27 GTA VI gear finder page + download
+    s, h, raw = get("/gearscan?do=start")
+    assert s == 200 and b"url=/gearscan" in raw and b"<b>ON</b>" in raw and b"class 0a2df1d8" in raw
+    s, h, raw = get("/gearscan")
+    assert s == 200 and b"content='2'" in raw and b"snapshots: <b>7</b>" in raw
+    s, h, raw = get("/gearscan.bin")
+    assert s == 200 and raw == b"GSC1test" and "attachment" in h["Content-Disposition"]
+    s, h, raw = get("/gearscan?do=stop")
+    assert b"<b>off</b>" in raw
+    os.remove("gearscan_host.bin")
     s, h, raw = get("/api/diag")
     rep = raw.decode()
     assert s == 200 and h["Content-Type"].startswith("text/plain") and rep.startswith("=== PS5 Control Hub diagnostics ===")

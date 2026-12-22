@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.27: buscador de marchas de GTA VI (prueba, solo lectura)
+
+- Nueva página **http://IP-DE-LA-PS5:8099/gearscan**: graba el auto de GTA VI que manejás (una captura cada 250 ms, con lo que mandó Control Hub: acelerador, freno, dirección y la marcha del cambio H del volante), para encontrar dónde guarda el juego la marcha, las revoluciones y el acelerador. Es el primer paso hacia una caja manual de verdad para cambios H como el TH8A.
+- **Solo lectura:** no se escribe nada en el juego, y solo graba cuando estás en un vehículo en GTA VI v01.002.001. Botones Empezar, Parar y Descargar en la página; el archivo es `/data/ps5-control-hub/gearscan.bin` (hasta 64 MB, unos 16 minutos de manejo).
+- `tools/gearscan_analyze.py` ordena los lugares más probables de marcha, rpm, acelerador, freno y dirección en una grabación.
+
 ## v0.26: la combinación también apaga el DualSense
 
 - **Mantener Create + Options para volver al volante ahora también apaga el DualSense**, esté o no activado *Cambiar solo…*. Ya no hace falta mantener el botón PS del DualSense 10 segundos. Si Control Hub no conoce el DualSense (estaba prendido antes de que arrancara), una notificación dice que lo apagues a mano una vez; después ya lo conoce.

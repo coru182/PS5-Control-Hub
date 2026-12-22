@@ -90,7 +90,10 @@ typedef struct {
     int  (*diag_extra)(void *user, char *buf, size_t n);
     void (*set_stick)(void *user, int on);               /* lock held: GTA VI stick / minigame mode (F7) */
     void (*set_paused)(void *user, int on);              /* lock held: F6, virtual DualSense off */
-    void (*activate)(void *user);                       /* standby / waiting: create the virtual DualSense now (= F12 / F8). lock NOT held */
+    void (*activate)(void *user);
+    /* v0.27 GTA VI gear finder: action 1 start, 0 stop, -1 status. "on|snaps|KB|state|in_vehicle|class". lock NOT held */
+    int  (*gearscan)(void *user, int action, char *msg, size_t n);
+    const char *gearscan_file;  /* where the snapshots go (served at /gearscan.bin) */                       /* standby / waiting: create the virtual DualSense now (= F12 / F8). lock NOT held */
 } KbmApi;
 
 /* Full state: {"runtime":{...},"config":{...},"keys":[...]}. Takes the lock.

@@ -170,6 +170,7 @@ static int g_hooks_allowed = 1;
 static uint32_t g_enabled_val;
 static int g_hook_live, g_in_vehicle = -1;
 static uint32_t g_vclass;
+static uint64_t g_veh;                     /* CVehicle* while in a vehicle with a known class, else 0 */
 static uint64_t g_last_try_ns, g_last_poll_ns, g_last_call_ns, g_last_cave_ns, g_hit_change_ns, g_last_mouse_ns;
 static uint32_t g_last_hits, g_reset_seq;
 static double g_acc_yaw, g_acc_pitch;
@@ -285,7 +286,7 @@ static void detach_locked(const char *why) {
     if (g_pid > 0) RLOG("detached (%s)\n", why);
     g_pid = -1; g_base = g_cr3 = g_state_pa = 0;
     g_hooked = 0; g_enabled_val = 0; g_hook_live = 0;
-    g_in_vehicle = -1; g_vclass = 0; g_last_mouse_ns = 0;
+    g_in_vehicle = -1; g_vclass = 0; g_veh = 0; g_last_mouse_ns = 0;
     g_state = GTA6_ST_WAITING;
 }
 
@@ -389,7 +390,7 @@ static void read_vehicle_locked(void) {
     uint8_t inveh = 0;
     if (phys_rw(g_base + CAM_DIR_RVA, &dir, 8, 0) || dir < 0x400000ull || (dir & 7) ||
         phys_rw(dir + DIR_INVEH, &inveh, 1, 0)) {
-        g_in_vehicle = -1; g_vclass = 0;
+        g_in_vehicle = -1; g_vclass = 0; g_veh = 0;
         return;
     }
     int now_in = inveh ? 1 : 0;
@@ -397,6 +398,7 @@ static void read_vehicle_locked(void) {
     if (now_in && !phys_rw(dir + DIR_VEHICLE, &veh, 8, 0) && veh >= 0x400000ull && !(veh & 7) &&
         !phys_rw(veh, &vt, 8, 0) && vt >= g_base + RELRO_LO && vt < g_base + RELRO_HI)
         cls = (uint32_t)(vt - g_base);
+    g_veh = cls ? veh : 0;
     if (now_in != g_in_vehicle || cls != g_vclass) {
         int l = cls ? learned_locked(cls) : -1;   /* g_lock6 already held by gta6_poll */
         if (now_in) RLOG("in a vehicle (class %08x%s%s)\n", cls, l >= 0 ? ", learned: " : "", l >= 0 ? layer_word(l) : "");
@@ -404,6 +406,82 @@ static void read_vehicle_locked(void) {
     }
     g_in_vehicle = now_in;
     g_vclass = cls;
+}
+
+/* ---------------------------------------------------------- v0.27 gear finder */
+/* Read only. Record: GearScanHdr then GTA6_SCAN_LEN bytes of the CVehicle; a 4 KB
+ * page that can't be read is filled with 0xEE and flagged in page_bad. */
+#include <fcntl.h>
+typedef struct {
+    uint32_t magic;        /* 'GSC1' */
+    uint32_t len;          /* bytes after the header */
+    uint64_t t_ms;         /* monotonic */
+    uint64_t veh;          /* CVehicle address */
+    uint32_t cls;          /* vtable RVA */
+    uint8_t  r2, l2, lx, wheel_gear;
+    uint32_t page_bad;     /* bit i: page i unreadable */
+    uint32_t seq;
+} GearScanHdr;
+static int g_scan_fd = -1;
+static uint32_t g_scan_seq, g_scan_bytes;
+static uint64_t g_scan_last_ns;
+static volatile int g_in_r2, g_in_l2, g_in_lx = 128, g_in_gear;
+static uint8_t g_scan_buf[GTA6_SCAN_LEN];
+
+void gta6_note_input(int r2, int l2, int lx, int wheel_gear) { g_in_r2 = r2; g_in_l2 = l2; g_in_lx = lx; g_in_gear = wheel_gear; }
+
+static void scan_stop_locked(const char *why) {
+    if (g_scan_fd < 0) return;
+    close(g_scan_fd);
+    g_scan_fd = -1;
+    RLOG("gear finder stopped (%s): %u snapshots, %u KB\n", why, (unsigned)g_scan_seq, (unsigned)(g_scan_bytes / 1024));
+}
+
+static void scan_step_locked(uint64_t now) {
+    if (g_scan_fd < 0 || !g_veh || g_in_vehicle != 1) return;
+    if (now - g_scan_last_ns < 250000000ull) return;
+    g_scan_last_ns = now;
+    GearScanHdr h;
+    memset(&h, 0, sizeof(h));
+    h.magic = 0x31435347u; h.len = GTA6_SCAN_LEN; h.t_ms = now / 1000000ull;
+    h.veh = g_veh; h.cls = g_vclass;
+    h.r2 = (uint8_t)g_in_r2; h.l2 = (uint8_t)g_in_l2; h.lx = (uint8_t)g_in_lx; h.wheel_gear = (uint8_t)g_in_gear;
+    h.seq = g_scan_seq;
+    for (uint32_t pg = 0; pg < GTA6_SCAN_LEN / 4096; ++pg) {
+        uint64_t va = g_veh + pg * 4096ull;
+        uint32_t chunk = 4096 - (uint32_t)(va & 4095);   /* first chunk may be short: split at real page ends */
+        uint8_t *dst = g_scan_buf + pg * 4096;
+        if (phys_rw(va, dst, chunk, 0)) { memset(dst, 0xEE, chunk); h.page_bad |= 1u << pg; }
+        if (chunk < 4096 && phys_rw(va + chunk, dst + chunk, 4096 - chunk, 0)) { memset(dst + chunk, 0xEE, 4096 - chunk); h.page_bad |= 1u << pg; }
+    }
+    if (write(g_scan_fd, &h, sizeof(h)) != (ssize_t)sizeof(h) ||
+        write(g_scan_fd, g_scan_buf, sizeof(g_scan_buf)) != (ssize_t)sizeof(g_scan_buf)) {
+        scan_stop_locked("write failed");
+        return;
+    }
+    ++g_scan_seq;
+    g_scan_bytes += (uint32_t)(sizeof(h) + sizeof(g_scan_buf));
+    if (g_scan_seq == 1) RLOG("gear finder: first snapshot (vehicle 0x%llx class %08x)\n", (unsigned long long)g_veh, g_vclass);
+    if (g_scan_bytes + sizeof(h) + sizeof(g_scan_buf) > GTA6_SCAN_MAX) scan_stop_locked("file full");
+}
+
+int gta6_gearscan(int action, const char *path, char *msg, size_t n) {
+    pthread_mutex_lock(&g_lock6);
+    if (action == 1) {
+        scan_stop_locked("restarted");
+        g_scan_fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+        g_scan_seq = 0; g_scan_bytes = 0; g_scan_last_ns = 0;
+        if (g_scan_fd < 0) RLOG("gear finder: can't create %s\n", path);
+        else RLOG("gear finder started (read only) -> %s\n", path);
+    } else if (action == 0) {
+        scan_stop_locked("stopped from the web page");
+    }
+    int on = g_scan_fd >= 0;
+    if (msg && n)
+        snprintf(msg, n, "%s|%u|%u|%s|%d|%08x", on ? "on" : "off", (unsigned)g_scan_seq, (unsigned)(g_scan_bytes / 1024),
+                 gta6_state_name(g_state), g_pid > 0 ? g_in_vehicle : -1, g_vclass);
+    pthread_mutex_unlock(&g_lock6);
+    return on;
 }
 
 void gta6_poll(uint64_t now, int is_gta6, int hooks_allowed) {
@@ -456,6 +534,7 @@ void gta6_poll(uint64_t now, int is_gta6, int hooks_allowed) {
         }
     }
     read_vehicle_locked();
+    scan_step_locked(now);
     pthread_mutex_unlock(&g_lock6);
 }
 
@@ -511,6 +590,7 @@ void gta6_feed(int dx, int dy, int sens, int yratio, int ads_pct, int invert_y, 
 
 void gta6_shutdown(void) {
     pthread_mutex_lock(&g_lock6);
+    scan_stop_locked("payload exit");
     /* Raw aim off. The jump stays: with enabled = 0 the cave runs exactly the game's
      * original three instructions, and rewriting live code is the riskier step. */
     if (g_hooked && alive()) set_enabled_locked(0);
@@ -526,6 +606,14 @@ int  gta6_set_wanted(int want) { (void)want; return 0; }
 void gta6_info(Gta6Info *o) { o->state = g_fake_state; o->in_vehicle = -1; o->in_menu = -1; o->vehicle_class = 0; o->learned_layer = -1; }
 void gta6_feed(int dx, int dy, int s, int y, int a, int i, int l) { (void)dx; (void)dy; (void)s; (void)y; (void)a; (void)i; (void)l; }
 void gta6_shutdown(void) {}
+void gta6_note_input(int r2, int l2, int lx, int g) { (void)r2; (void)l2; (void)lx; (void)g; }
+static int g_fake_scan;
+int gta6_gearscan(int action, const char *path, char *msg, size_t n) {
+    (void)path;
+    if (action >= 0) g_fake_scan = action;
+    if (msg && n) snprintf(msg, n, "%s|0|0|%s|-1|00000000", g_fake_scan ? "on" : "off", gta6_state_name(g_fake_state));
+    return g_fake_scan;
+}
 /* host tests: learned table lookup */
 int gta6_test_learned(uint32_t vt) { pthread_mutex_lock(&g_lock6); int l = learned_locked(vt); pthread_mutex_unlock(&g_lock6); return l; }
 #endif

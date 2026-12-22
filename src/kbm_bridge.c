@@ -55,7 +55,7 @@
 #ifndef KBM_DIAG_ONLY
 #define KBM_DIAG_ONLY 0
 #endif
-#define KBM_VERSION "0.26"
+#define KBM_VERSION "0.27"
 
 extern void ghostpad_status_log(const char *fmt, ...);
 #define KLOG(...) ghostpad_status_log("[KBM] " __VA_ARGS__)
@@ -475,6 +475,8 @@ static void api_activate(void *u) {   /* web UI: same as F12 in standby / F8 */
     refresh_status_locked();
     pthread_mutex_unlock(&g_lock);
 }
+#define KBM_GEARSCAN_FILE KBM_CFG_DIR "/gearscan.bin"
+static int api_gearscan(void *u, int action, char *msg, size_t n) { (void)u; return gta6_gearscan(action, KBM_GEARSCAN_FILE, msg, n); }
 static void api_retake(void *u) { (void)u; if (!g_retake_req) { g_retake_req = 1; KLOG("reconnect keyboard and mouse requested from web UI\n"); } }
 
 static int file_exists(const char *p) { struct stat st; return stat(p, &st) == 0; }
@@ -616,9 +618,11 @@ static void *inject_thread(void *unused) {
         int hooks = g_cfg.game_hooks;
         int want_raw = is_gta6 && !g_overlay && !g_engine.pointer_mode && !g_engine.map.mouse_dpad &&
                        !g_engine.calib_active && !g_stick_mode && !(f.buttons & KBM_BTN_L1);  /* L1: weapon wheel */
+        int in_gear = g_rt.wheel_gear;
         int r_sens = g_engine.map.sens, r_yratio = g_engine.map.yratio, r_ads = g_engine.map.ads_pct, r_invy = g_engine.map.invert_y;
         pthread_mutex_unlock(&g_lock);
 
+        gta6_note_input(f.r2, f.l2, f.lx, in_gear);
         gta6_poll(now, is_gta6, hooks);
         int raw_on = gta6_set_wanted(want_raw);
         Gta6Info gi;
@@ -2403,6 +2407,8 @@ int kbm_bridge_start(kbm_inject_cb inject, kbm_notify_cb notify) {
     g_api.set_layer = api_set_layer;
     g_api.profiles_dir = KBM_PROFILES_DIR;
     g_api.retake = api_retake;
+    g_api.gearscan = api_gearscan;
+    g_api.gearscan_file = KBM_GEARSCAN_FILE;
     g_api.activate = api_activate;
     g_api.diag_extra = api_diag_extra;
     /* Single instance: the settings port doubles as a lock. If it is taken,

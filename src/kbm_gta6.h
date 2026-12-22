@@ -9,6 +9,7 @@
  * mode learning (car / bike / aircraft) from the vehicle's C++ vtable.
  */
 #pragma once
+#include <stddef.h>
 #include <stdint.h>
 
 #define GTA6_TITLE_ID "PPSA38500"
@@ -44,5 +45,14 @@ void gta6_learn_layer(uint32_t vehicle_class, int layer);
 /* Load / save the learned vehicle classes (watch loop, not the inject thread). */
 void gta6_load_learned(const char *path);
 void gta6_save_learned_if_dirty(const char *path);
+/* v0.27 gear finder (read only): while on, every 250 ms in a vehicle, append a
+ * snapshot of the current CVehicle (GTA6_SCAN_LEN bytes) plus what we sent
+ * (throttle, brake, steering, wheel gear) to `path`. action: 1 start (new file),
+ * 0 stop, -1 status only. Writes a one-line status to msg. Returns 1 while on. */
+#define GTA6_SCAN_LEN   0x4000
+#define GTA6_SCAN_MAX   (64u * 1024 * 1024)
+int  gta6_gearscan(int action, const char *path, char *msg, size_t n);
+/* What the game got this frame (inject thread, cheap). */
+void gta6_note_input(int r2, int l2, int lx, int wheel_gear);
 /* Undo the hook (if the game is still alive) before the payload exits. */
 void gta6_shutdown(void);
