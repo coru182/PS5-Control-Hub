@@ -4,7 +4,7 @@
 
 ## Necesitás
 
-- **Para compilar:** Linux o WSL (Ubuntu) con `git`, `python3`, `make`, `gcc` y el [PS5 Payload SDK](https://github.com/ps5-payload-dev/sdk) en `/opt/ps5-payload-sdk`. Para las pruebas de la página, Node y Playwright (opcional).
+- **Para compilar:** Linux o WSL (Ubuntu) con `git`, `python3`, `make`, `gcc` y el [PS5 Payload SDK](https://github.com/ps5-payload-dev/sdk) en `/opt/ps5-payload-sdk` (de diciembre de 2026 o más nuevo para firmware 14.xx; el build avisa si el tuyo es más viejo). Para las pruebas de la página, Node y Playwright (opcional).
 
 ## Compilar
 

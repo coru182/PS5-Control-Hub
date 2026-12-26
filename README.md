@@ -44,7 +44,7 @@
 
 ## Get it running
 
-**You need** a jailbroken PS5 with **elfldr** and **kstuff** (developed on 11.60; testers have run it on 5.02 and 10.60), plus **ShadowMountPlus** if you want the home-screen icon.
+**You need** a jailbroken PS5 with **elfldr** and **kstuff** (developed on 11.60; testers have run it on 5.02 and 10.60; 14.00–14.42 supported from v0.28, not tested yet), plus **ShadowMountPlus** if you want the home-screen icon.
 
 1. **Download** `PS5-Control-Hub-vX.Y.zip` from [Releases](https://github.com/coru182/PS5-Control-Hub/releases/latest) and unzip it.
 2. **Copy** the `homebrew/PPSA51258` folder to `/data/homebrew/PPSA51258` on the PS5 over FTP (ps5upload or similar).

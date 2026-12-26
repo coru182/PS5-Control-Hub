@@ -2,6 +2,13 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## v0.28: firmware 14.xx
+
+- **Firmware 14.00 to 14.42 supported** (issue #10). Up to v0.27 Control Hub was built with a Payload SDK that stopped at 13.60, so on 14.xx it quit before doing anything and the icon stayed on a black screen. It's now built with the December 2026 SDK, which adds 14.00–14.42. **Not tested on a 14.xx console yet.**
+- **The home-screen icon now tells you if Control Hub didn't start** within 20 seconds, instead of a silent black screen. Close it with the PS button.
+- Building: `build_wsl.sh` warns if your Payload SDK is too old for 14.xx.
+- Still the same requirements: elfldr and kstuff for your firmware. etaHEN isn't needed; without it, `/data/etaHEN/payloads/` does nothing, so open the icon or send the ELF to elfldr.
+
 ## v0.27: GTA VI gear finder (test, read only)
 
 - New page **http://PS5-IP:8099/gearscan**: records the GTA VI car you're driving (a snapshot every 250 ms, with what Control Hub sent: throttle, brake, steering and the wheel's H-shifter gear), so we can find where the game keeps its gear, revs and throttle. That's step one toward a real manual gearbox for H-shifters like the TH8A.

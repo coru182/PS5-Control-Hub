@@ -2,6 +2,13 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.28: firmware 14.xx
+
+- **Soporte para firmware 14.00 a 14.42** (issue #10). Hasta v0.27 Control Hub se compilaba con un Payload SDK que llegaba hasta 13.60, así que en 14.xx se cerraba antes de hacer nada y el ícono quedaba en pantalla negra. Ahora se compila con el SDK de diciembre de 2026, que agrega 14.00–14.42. **Todavía no probado en una consola 14.xx.**
+- **El ícono del inicio ahora avisa si Control Hub no arrancó** en 20 segundos, en vez de una pantalla negra muda. Cerralo con el botón PS.
+- Compilar: `build_wsl.sh` avisa si tu Payload SDK es muy viejo para 14.xx.
+- Los requisitos siguen iguales: elfldr y kstuff para tu firmware. No hace falta etaHEN; sin él, `/data/etaHEN/payloads/` no hace nada, así que abrí el ícono o mandá el ELF a elfldr.
+
 ## v0.27: buscador de marchas de GTA VI (prueba, solo lectura)
 
 - Nueva página **http://IP-DE-LA-PS5:8099/gearscan**: graba el auto de GTA VI que manejás (una captura cada 250 ms, con lo que mandó Control Hub: acelerador, freno, dirección y la marcha del cambio H del volante), para encontrar dónde guarda el juego la marcha, las revoluciones y el acelerador. Es el primer paso hacia una caja manual de verdad para cambios H como el TH8A.

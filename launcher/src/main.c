@@ -103,6 +103,16 @@ int main(int argc, char **argv) {
             close(fd);
             notify(bad ? "PS5 Control Hub: fallo el envio / send to elfldr failed"
                        : "PS5 Control Hub: iniciado / started");
+            /* v0.27: say so when the payload never comes up (unsupported firmware,
+             * crash) instead of leaving a silent black screen (issue #10). */
+            int up = 0;
+            for (int i = 0; !bad && i < 40 && !up; ++i) {
+                sleep_ms(500);
+                if ((fd = connect_local(BRIDGE_PORT)) >= 0) { close(fd); up = 1; }
+            }
+            if (!bad && !up)
+                notify("PS5 Control Hub: no arranco en 20 s / didn't start in 20 s. "
+                       "Cerra esta app / close this app (PS button)");
         }
     }
     /* The bridge closes this title (sceSystemServiceKillApp). If anything went
