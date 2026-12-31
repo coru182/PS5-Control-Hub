@@ -55,7 +55,7 @@
 #ifndef KBM_DIAG_ONLY
 #define KBM_DIAG_ONLY 0
 #endif
-#define KBM_VERSION "0.28"
+#define KBM_VERSION "0.29"
 
 extern void ghostpad_status_log(const char *fmt, ...);
 #define KLOG(...) ghostpad_status_log("[KBM] " __VA_ARGS__)
@@ -876,7 +876,7 @@ static int on_report(void *user, int kind, const uint8_t *buf, uint32_t len, uin
         int sw = 0;
         if (kbm_mouse_fix(&c->mfmt, buf, len, fixed, &sw)) { buf = fixed; len = sizeof(fixed); }
         if (sw) KLOG("worker %d: mouse reports read as %s\n", c->owner,
-                     sw == KBM_MFMT_HID16 ? "16-bit X/Y (bytes 4-7)" : "boot X/Y again (bytes 1-2)");
+                     sw == KBM_MFMT_HID16 ? "16-bit X/Y (bytes 4-7)" : sw == KBM_MFMT_HID16B ? "16-bit X/Y (bytes 2-5)" : "boot X/Y again (bytes 1-2)");
     }
     char moved[64] = {0};
     pthread_mutex_lock(&g_lock);
@@ -1066,7 +1066,9 @@ static void *device_thread(void *arg) {
     ctx.owner = w->idx;
     ctx.has_mouse = l->mouse_ep >= 0;
     kbm_mouse_fmt_init(&ctx.mfmt, w->vid, w->pid);
-    if (ctx.mfmt.known) KLOG("worker %d: mouse sends 16-bit X/Y despite boot protocol (%04x:%04x)\n", w->idx, w->vid, w->pid);
+    if (ctx.mfmt.known || ctx.mfmt.mode == KBM_MFMT_HID16B)
+        KLOG("worker %d: mouse sends 16-bit X/Y despite boot protocol (%04x:%04x, bytes %s)\n", w->idx, w->vid, w->pid,
+             ctx.mfmt.mode == KBM_MFMT_HID16B ? "2-5" : "4-7");
     KLOG("worker %d %s %04x:%04x%s keyboard=%d/0x%x mouse=%d/0x%x\n", w->idx, w->path, w->vid, w->pid,
          (w->vid == KBM_LOGITECH_VID && w->pid == KBM_LOGITECH_PID) ? " (Logitech receiver)" : "",
          l->keyboard_iface, l->keyboard_ep & 0xff, l->mouse_iface, l->mouse_ep & 0xff);

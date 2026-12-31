@@ -9,6 +9,11 @@
  * 1-2 move. Large deltas are clamped to the engine's int8 and the rest is carried
  * to the next report, so fast flicks aren't lost.
  *
+ * Some mice (issue #9, Redragon K1NG M724 04d9:fc7a) send [buttons, 0, X lo, X hi,
+ * Y lo, Y hi, wheel, 0]: 16-bit X/Y at bytes 2-5. Read as boot, X lands on Y; read as
+ * the Razer layout, Y lands on X. That layout is picked when X and Y both move as
+ * sign-extended 16-bit values while byte 1 stays 0, and left only if byte 1 moves.
+ *
  * Keyboards (issue #5): a boot keyboard report is 8 bytes. A shorter one is never a key
  * report, and a longer one from a device that also has a mouse interface is a macro-key
  * interface in its own format; read as boot it looks like a held key and blocks the
@@ -20,13 +25,16 @@
 
 #define KBM_MFMT_UNKNOWN 0
 #define KBM_MFMT_BOOT    1
-#define KBM_MFMT_HID16   2
+#define KBM_MFMT_HID16   2   /* X/Y at bytes 4-7, wheel byte 3 (Razer) */
+#define KBM_MFMT_HID16B  3   /* X/Y at bytes 2-5, wheel byte 6 (Redragon) */
 
 typedef struct {
     int mode;             /* KBM_MFMT_* */
     int known;            /* listed device: never switches back */
     unsigned run;         /* reports in a row that look like the 16-bit layout */
     uint8_t last[4];      /* bytes 4-7 of the previous report */
+    unsigned seen45, seen67;          /* Razer-layout run: reports where each pair moved */
+    unsigned runb, seenbx, seenby;    /* X/Y-at-2 layout run */
     int carry_x, carry_y;
 } KbmMouseFmt;
 

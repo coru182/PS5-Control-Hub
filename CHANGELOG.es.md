@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.29: arreglo del mouse Redragon, prueba de firmware 14.xx
+
+- **Redragon K1NG M724 (`04d9:fc7a`) y mouses parecidos** (issue #9): mandan X/Y de 16 bits en los bytes 2-5, que Control Hub leía como X/Y de arranque (izquierda/derecha movía la cámara arriba/abajo) o con el formato de Razer, saltando entre los dos. Ahora ese formato está conocido para este mouse y se detecta en otros, así que los ejes quedan bien, los movimientos no se recortan y desaparecen los R3 falsos (el byte de X leído como la ruedita).
+- **Firmware 14.xx:** el release v0.28 de GitHub lo armó el workflow de release con un SDK más viejo, así que nunca tuvo soporte para 14.xx. Ahora el workflow compila el Payload SDK desde el commit que agrega 14.23–14.42.
+- **Nuevo `ps5-control-hub-fwprobe.elf`** (issue #12): un payload de prueba chiquito que no importa nada y verifica que cada función del sistema que usa Control Hub exista en tu firmware. Muestra una notificación y escribe `/data/ps5-control-hub-fwprobe.txt`. Si Control Hub no arranca en tu firmware, mandáselo a elfldr y subí ese archivo.
+
 ## v0.28: firmware 14.xx
 
 - **Soporte para firmware 14.00 a 14.42** (issue #10). Hasta v0.27 Control Hub se compilaba con un Payload SDK que llegaba hasta 13.60, así que en 14.xx se cerraba antes de hacer nada y el ícono quedaba en pantalla negra. Ahora se compila con el SDK de diciembre de 2026, que agrega 14.00–14.42. **Todavía no probado en una consola 14.xx.**

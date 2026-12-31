@@ -945,6 +945,40 @@ static void test_hid_fixes(void) {
     kbm_mouse_fmt_init(&f, 0x1234, 0x5679);
     const uint8_t junk[8] = {0, 0, 0, 0, 0x11, 0x22, 0x33, 0x44};
     for (int i = 0; i < 100; ++i) assert(!kbm_mouse_fix(&f, junk, 8, o, &sw));
+    /* issue #9 Redragon K1NG M724 04d9:fc7a: [btn, 0, X lo, X hi, Y lo, Y hi, wheel, 0] */
+    kbm_mouse_fmt_init(&f, 0x04d9, 0xfc7a);
+    assert(f.mode == KBM_MFMT_HID16B && !f.known);
+    const uint8_t rl[8] = {0, 0, 0xff, 0xff, 0, 0, 0, 0};              /* from the issue log: left 1 */
+    assert(kbm_mouse_fix(&f, rl, 8, o, &sw) && (int8_t)o[1] == -1 && o[2] == 0 && o[3] == 0 && !sw);
+    const uint8_t rd[8] = {0x04, 0, 0, 0, 0x05, 0, 0xff, 0};           /* middle button, down 5, wheel -1 */
+    assert(kbm_mouse_fix(&f, rd, 8, o, &sw) && o[0] == 4 && o[1] == 0 && o[2] == 5 && (int8_t)o[3] == -1);
+    const uint8_t rf[8] = {0, 0, 0x2c, 0x01, 0, 0, 0, 0};              /* +300: carried */
+    sx = 0;
+    assert(kbm_mouse_fix(&f, rf, 8, o, &sw)); sx += (int8_t)o[1];
+    for (int i = 0; i < 3; ++i) { assert(kbm_mouse_fix(&f, still, 8, o, &sw)); sx += (int8_t)o[1]; }
+    assert(sx == 300);
+    /* same layout, unknown id: X-only, Y-only and diagonal moves never flip between layouts */
+    kbm_mouse_fmt_init(&f, 0x04d9, 0x1111);
+    int flips = 0, last = f.mode;
+    for (int i = 0; i < 300; ++i) {
+        int ph = (i / 20) % 3, dx = ph != 1 ? (i & 1 ? 3 : -4) : 0, dy = ph != 0 ? (i & 2 ? 2 : -6) : 0;
+        uint8_t r[8] = {0, 0, (uint8_t)dx, (uint8_t)(dx < 0 ? 0xff : 0), (uint8_t)dy, (uint8_t)(dy < 0 ? 0xff : 0), 0, 0};
+        int conv = kbm_mouse_fix(&f, r, 8, o, &sw);
+        if (f.mode != last) { ++flips; last = f.mode; }
+        if (f.mode == KBM_MFMT_HID16B) assert(conv && (int8_t)o[1] == dx && (int8_t)o[2] == dy);
+    }
+    assert(f.mode == KBM_MFMT_HID16B && flips <= 2);
+    /* a real boot mouse moving only up and down is not mistaken for it */
+    kbm_mouse_fmt_init(&f, 0x04d9, 0x2222);
+    for (int i = 0; i < 200; ++i) {
+        uint8_t r[8] = {0, 0, (uint8_t)(i & 1 ? 4 : -4), 0, 0, 0, 0, 0};
+        assert(!kbm_mouse_fix(&f, r, 8, o, &sw));
+    }
+    assert(f.mode == KBM_MFMT_BOOT);
+    /* preset layout, but byte 1 moves: it was a boot mouse */
+    kbm_mouse_fmt_init(&f, 0x04d9, 0xfc7a);
+    const uint8_t bt[8] = {0, 7, 2, 0, 0, 0, 0, 0};
+    assert(!kbm_mouse_fix(&f, bt, 8, o, &sw) && sw == KBM_MFMT_BOOT && f.mode == KBM_MFMT_BOOT);
     /* keyboards */
     assert(!kbm_keyboard_ignore(8, 0) && !kbm_keyboard_ignore(8, 1));
     assert(kbm_keyboard_ignore(16, 1));        /* macro-key interface of a mouse receiver */

@@ -17,8 +17,10 @@ permissions:
   contents: write
 
 env:
-  SDK_URL: https://github.com/ps5-payload-dev/sdk/releases/download/v0.42/ps5-payload-sdk.zip
-  SDK_SHA256: 8cfbc7cd5811e719eb4f0c47eea668d3dc7b40bc8ab11c4a5031d40c23ec02da
+  # No SDK release has firmware 14.xx yet (v0.50 stops at 13.60), so the SDK is built
+  # from this pinned commit ("Added 14.42 Support", Dec 17 2026: up to 14.42).
+  SDK_REPO: https://github.com/ps5-payload-dev/sdk
+  SDK_COMMIT: dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0
 
 jobs:
   release:
@@ -41,13 +43,14 @@ jobs:
           ver="$(sed -n 's/^#define KBM_VERSION "\(.*\)"/\1/p' src/kbm_bridge.c)"
           test "v$ver" = "${{ steps.tag.outputs.tag }}" || { echo "tag ${{ steps.tag.outputs.tag }} but KBM_VERSION is $ver"; exit 1; }
           grep -q "^## v$ver" CHANGELOG.md || { echo "CHANGELOG.md has no v$ver entry"; exit 1; }
-      - name: Install the PS5 payload SDK (pinned)
+      - name: Build and install the PS5 payload SDK (pinned commit)
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq clang-18 lld-18 llvm-18 ninja-build wget unzip
-          wget -q "$SDK_URL" -O /tmp/sdk.zip
-          echo "$SDK_SHA256  /tmp/sdk.zip" | sha256sum --check --strict
-          sudo unzip -q /tmp/sdk.zip -d /opt
+          sudo apt-get install -y -qq clang-18 lld-18 llvm-18 ninja-build wget unzip make python3-pyelftools
+          git clone -q "$SDK_REPO" /tmp/ps5-sdk
+          git -C /tmp/ps5-sdk checkout -q "$SDK_COMMIT"
+          sudo make -C /tmp/ps5-sdk -j"$(nproc)" DESTDIR=/opt/ps5-payload-sdk install
+          python3 -c "import sys;sys.exit(0 if b'\x00\x00\x42\x14' in open('/opt/ps5-payload-sdk/target/lib/crt1.o','rb').read() else 1)" || { echo "SDK has no 14.42 support"; exit 1; }
       - name: Playwright for the page test
         run: |
           npm install --no-save playwright@1.47.2

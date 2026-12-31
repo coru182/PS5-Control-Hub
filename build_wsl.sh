@@ -64,6 +64,8 @@ mkdir -p "$OUT"
 printf '\n[5/7] Compilando ELF de DIAGNOSTICO y ELF BRIDGE...\n'
 make -C "$UPSTREAM/payload" clean all TARGET=ps5-control-hub-diag-$TAG.elf KBM_CFLAGS=-DKBM_DIAG_ONLY=1
 cp "$UPSTREAM/payload/ps5-control-hub-diag-$TAG.elf" "$OUT/"
+# Firmware probe (issue #12): imports nothing, checks every function Control Hub needs
+"$SDK/bin/prospero-clang" -std=c11 -O2 -Wall -Wextra -Werror -nodefaultlibs -o "$OUT/ps5-control-hub-fwprobe.elf" "$ROOT/tools/fwprobe/fwprobe.c"
 make -C "$UPSTREAM/payload" clean all TARGET=ps5-control-hub-$TAG.elf KBM_CFLAGS=-DKBM_DIAG_ONLY=0
 cp "$UPSTREAM/payload/ps5-control-hub-$TAG.elf" "$OUT/"
 
