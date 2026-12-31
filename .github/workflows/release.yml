@@ -49,7 +49,7 @@ jobs:
           sudo apt-get install -y -qq clang-18 lld-18 llvm-18 ninja-build wget unzip make python3-pyelftools
           git clone -q "$SDK_REPO" /tmp/ps5-sdk
           git -C /tmp/ps5-sdk checkout -q "$SDK_COMMIT"
-          sudo make -C /tmp/ps5-sdk -j"$(nproc)" DESTDIR=/opt/ps5-payload-sdk install
+          sudo make -C /tmp/ps5-sdk -j"$(nproc)" LLVM_CONFIG=llvm-config-18 DESTDIR=/opt/ps5-payload-sdk install
           python3 -c "import sys;sys.exit(0 if b'\x00\x00\x42\x14' in open('/opt/ps5-payload-sdk/target/lib/crt1.o','rb').read() else 1)" || { echo "SDK has no 14.42 support"; exit 1; }
       - name: Playwright for the page test
         run: |
