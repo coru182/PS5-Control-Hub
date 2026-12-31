@@ -57,7 +57,7 @@ int main(void) {
     p_mkdir = (int (*)(const char *, int))ksym("mkdir");
     notify("Control Hub fwprobe: running / ejecutando");
 
-    put("PS5 Control Hub fwprobe v0.28\nfirmware: ");
+    put("PS5 Control Hub fwprobe v0.29.1\nfirmware: ");
     put_hex(kernel_get_fw_version());
     put("\nkernel helpers: notify="); put(p_notify ? "ok" : "MISSING");
     put(" open="); put(p_open ? "ok" : "MISSING");
@@ -71,7 +71,7 @@ int main(void) {
     for (size_t i = 0; i < sizeof(k_libs) / sizeof(k_libs[0]); ++i) {
         if (!streq(cur, k_libs[i][0])) {
             cur = k_libs[i][0];
-            h = __dlopen(cur, 0);
+            h = __dlopen(cur, 2 /* RTLD_NOW: 0 is refused with EINVAL */);
             put("lib "); put(cur); put(h ? ": loaded\n" : ": CAN'T LOAD\n");
             if (!h) ++libs_bad;
         }

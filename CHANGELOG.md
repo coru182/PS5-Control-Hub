@@ -2,6 +2,11 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## v0.29.1 (probe only)
+
+- **v0.29 works on firmware 14.42** (issue #10: keyboard, mouse and the virtual controller).
+- `ps5-control-hub-fwprobe.elf` said every library was missing: it opened them with flags the SDK refuses. Fixed. Control Hub itself is unchanged.
+
 ## v0.29: Redragon mouse fix, firmware 14.xx probe
 
 - **Redragon K1NG M724 (`04d9:fc7a`) and mice like it** (issue #9): they send 16-bit X/Y in bytes 2-5, which Control Hub read either as boot X/Y (left/right moved the camera up/down) or as the Razer layout, flipping between the two. That layout is now known for this mouse and detected for others, so the axes are right, moves aren't clamped and the false R3 presses (the X byte read as the wheel) are gone.

@@ -44,7 +44,7 @@
 
 ## Ponerlo en marcha
 
-**Necesitás** una PS5 con jailbreak con **elfldr** y **kstuff** (hecho en 11.60; testers lo usaron en 5.02 y 10.60; 14.00–14.42 en progreso, ver issue #12), y **ShadowMountPlus** si querés el ícono en el inicio.
+**Necesitás** una PS5 con jailbreak con **elfldr** y **kstuff** (hecho en 11.60; testers lo usaron en 5.02 y 10.60; 14.00–14.42 desde v0.29, confirmado funcionando en 14.42), y **ShadowMountPlus** si querés el ícono en el inicio.
 
 1. **Descargá** `PS5-Control-Hub-vX.Y.zip` de [Releases](https://github.com/coru182/PS5-Control-Hub/releases/latest) y descomprimilo.
 2. **Copiá** la carpeta `homebrew/PPSA51258` a `/data/homebrew/PPSA51258` en la PS5 por FTP (ps5upload u otro).

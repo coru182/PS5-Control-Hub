@@ -2,6 +2,11 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## v0.29.1 (solo la prueba)
+
+- **v0.29 funciona en firmware 14.42** (issue #10: teclado, mouse y el control virtual).
+- `ps5-control-hub-fwprobe.elf` decía que faltaban todas las librerías: las abría con flags que el SDK rechaza. Arreglado. Control Hub en sí no cambia.
+
 ## v0.29: arreglo del mouse Redragon, prueba de firmware 14.xx
 
 - **Redragon K1NG M724 (`04d9:fc7a`) y mouses parecidos** (issue #9): mandan X/Y de 16 bits en los bytes 2-5, que Control Hub leía como X/Y de arranque (izquierda/derecha movía la cámara arriba/abajo) o con el formato de Razer, saltando entre los dos. Ahora ese formato está conocido para este mouse y se detecta en otros, así que los ejes quedan bien, los movimientos no se recortan y desaparecen los R3 falsos (el byte de X leído como la ruedita).
